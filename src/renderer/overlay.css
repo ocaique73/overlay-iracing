@@ -261,3 +261,6 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .flag-c.none { display: inline-block; box-shadow: none; }
 .sbox.invalid { background: #5a1f1f; } .sbox.invalid .sv { color: #ff8a80; text-decoration: line-through; }
 .secfull .lapc.purple { color: #c084fc; } .secfull .lapc.green { color: #22d36b; } .secfull .lapc.yellow { color: #f5c400; } .secfull .lapc.invalid { color: #ff6b5f; text-decoration: line-through; }
+.session .sphase { font-style: normal; font-weight: 700; opacity: .8; text-transform: none; }
+.session .sphase.grid, .session .clock.grid { color: #f5c400; }
+.session .clock.checkered { color: #e6e8ec; }

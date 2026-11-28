@@ -491,9 +491,13 @@
       const timed = ss.timeTotal > 0 && ss.timeRemain >= 0 && ss.timeRemain < 360000;
       const frac = timed ? Math.min(1, Math.max(0, 1 - ss.timeRemain / ss.timeTotal)) : (ss.lapsTotal ? Math.min(1, ss.lap / ss.lapsTotal) : 0);
       const lapsTxt = ss.lapsTotal ? `${t.lap} ${ss.lap} / ${ss.lapsTotal}` : `${t.lap} ${ss.lap}`;
+      // antes da largada / depois da bandeirada: mostra a contagem daquele momento, com o nome dela
+      const ph = (ss.phase === 'grid' || ss.phase === 'checkered') && ss.phaseClock !== null && ss.phaseClock !== undefined ? ss.phase : (ss.phase === 'over' ? 'over' : null);
+      const phLbl = ph && t.phase ? t.phase[ph] : '';
+      const clockTxt = ph === 'over' ? '' : ph ? fmtClock(ss.phaseClock) : (timed ? fmtClock(ss.timeRemain) : '');
       el.innerHTML = `<div class="session">
-        <div class="row1">${o.name !== false ? `<span class="sname">${esc(typeName)}</span>` : '<span></span>'}
-          ${o.time !== false ? `<span class="clock tnum">${timed ? fmtClock(ss.timeRemain) : ''}</span>` : ''}</div>
+        <div class="row1">${o.name !== false ? `<span class="sname">${esc(typeName)}${phLbl ? ` <em class="sphase ${ph}">· ${esc(phLbl)}</em>` : ''}</span>` : '<span></span>'}
+          ${o.time !== false ? `<span class="clock tnum${ph ? ' ' + ph : ''}">${clockTxt}</span>` : ''}</div>
         <div class="bar"><i style="width:${(frac * 100).toFixed(1)}%"></i></div>
         ${o.laps !== false ? `<div class="laps tnum">${esc(lapsTxt)}</div>` : ''}
       </div>`;

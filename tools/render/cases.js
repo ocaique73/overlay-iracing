@@ -53,7 +53,9 @@
   add('Punição: no pit lane', 'flags', 270, 280, pen('pit'));
   add('Punição: saiu sem cumprir', 'flags', 270, 280, pen('notServed'));
   const ended = drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l) => (l === 1 ? { SessionState: 5, SessionTimeRemain: 170 } : {}) });
-  add('Sessão depois do fim (deve ficar 0:00)', 'session', 260, 90, ended);
+  add('Sessão encerrada', 'session', 260, 90, drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l) => (l === 1 ? { SessionState: 6, SessionTimeRemain: -1 } : {}) }));
+  add('Sessão no grid (antes da largada)', 'session', 260, 90, drive({ laps: [101], stopAt: (l, c) => c > 5, extra: () => ({ SessionState: 1, SessionTimeRemain: 89 }) }));
+  add('Sessão depois da bandeirada (tempo p/ terminar)', 'session', 260, 90, drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l) => (l === 1 ? { SessionState: 5, SessionTimeRemain: 98 } : {}) }));
   add('Radar', 'radar', 180, 200, race);
 
   const errors = [];

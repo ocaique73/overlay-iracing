@@ -732,11 +732,17 @@
       else if (clock >= 0 && ck.last !== null && ssClock === 4 && clock > ck.last + 2) clock = Math.max(0, ck.last - (sessionTime - ck.at));
       if (clock < 0 && timeTotal > 0 && ssClock === 4 && ck.last !== null) clock = 0;
       if (ssClock === 4 && clock >= 0) { ck.last = clock; ck.at = sessionTime; }
+      // contagens que o iRacing mostra fora da corrida em si (com nome, pra não parecer que recomeçou):
+      // antes da largada = tempo até a largada (grid); depois da bandeirada = tempo pra terminar a volta
+      const rawRemain = num(t.SessionTimeRemain, -1);
+      const phase = ssClock >= 6 ? 'over' : ssClock === 5 ? 'checkered' : (ssClock > 0 && ssClock < 4) ? 'grid' : 'run';
+      const phaseClock = (phase === 'grid' || phase === 'checkered') && rawRemain >= 0 && rawRemain < 36000 ? rawRemain : null;
       const session = {
         type: sessionType,
         name: cur.SessionName || sessionType,
         timeRemain: clock,
         ended: ssClock >= 5,
+        phase, phaseClock,
         timeTotal,
         lapsTotal: /^\d+$/.test(String(cur.SessionLaps)) ? parseInt(cur.SessionLaps, 10) : 0,
         lapsRemain: num(t.SessionLapsRemainEx, -1),

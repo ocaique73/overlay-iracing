@@ -104,6 +104,10 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   const step = (k, state, remain) => { const st = b.build(tel({ SessionTime: 4000 + k, SessionState: state, SessionTimeRemain: remain, CarIdxLapDistPct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], CarIdxLap: Array(N).fill(4), CarIdxLapCompleted: Array(N).fill(3) }), ses, { nowMs: k * 1000 }); seen.push(Math.round(st.session.timeRemain)); };
   step(0, 3, 300); step(1, 4, 1200); step(2, 4, 3); step(3, 4, 0); step(4, 4, -1); step(5, 5, 180); step(6, 6, 170);
   check('relógio não reinicia depois do fim', seen.join(' ') === '1200 1200 3 0 0 0 0', seen.join(' '));
+  const st5 = b.build(tel({ SessionTime: 4010, SessionState: 5, SessionTimeRemain: 98, CarIdxLapDistPct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], CarIdxLap: Array(N).fill(4), CarIdxLapCompleted: Array(N).fill(3) }), ses, { nowMs: 10000 });
+  check('depois da bandeirada mostra o tempo pra terminar a volta (com nome)', st5.session.phase === 'checkered' && st5.session.phaseClock === 98, st5.session.phase + ' ' + st5.session.phaseClock);
+  const b2 = new StateBuilder(); const st1 = b2.build(tel({ SessionTime: 30, SessionState: 1, SessionTimeRemain: 89, CarIdxLapDistPct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], CarIdxLap: Array(N).fill(0), CarIdxLapCompleted: Array(N).fill(0) }), ses, { nowMs: 0 });
+  check('antes da largada mostra o tempo até a largada (com nome)', st1.session.phase === 'grid' && st1.session.phaseClock === 89, st1.session.phase + ' ' + st1.session.phaseClock);
 }
 // 9) delta "sua melhor volta": simula o iRacing de verdade (LapBestLapTime conta volta inválida,
 //    o delta dele é contra essa volta, a classificação oficial só tem volta válida)
