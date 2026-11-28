@@ -212,8 +212,9 @@
           irating: num(d.IRating, 0),
           licClass: lic.cls,
           licSr: lic.sr,
-          pos: num(pos[idx], 0) || (off ? off.pos : 0),
-          classPos: num(classPos[idx], 0) || (off ? off.classPos : 0),
+          // o iRacing às vezes manda -1 em todas as posições por um instante: aí vale a oficial do resultado
+          pos: num(pos[idx], 0) > 0 ? num(pos[idx], 0) : (off ? off.pos : 0),
+          classPos: num(classPos[idx], 0) > 0 ? num(classPos[idx], 0) : (off ? off.classPos : 0),
           offClassPos: off ? off.classPos : 0,
           best: bestT,
           last: lastT,
@@ -271,7 +272,11 @@
           off = Math.round((anchor.lap + anchor.pct + rel) - raw);
         } else if (pf.prev[d.idx] !== undefined) {
           const jump = raw + off - pf.prev[d.idx];
-          if (Math.abs(jump) > 0.5) off -= Math.round(jump);
+          // salto de ~1 volta perto da linha = fração e contador de voltas fora de sincronia: corrige.
+          // Qualquer outro salto (reset, reboque, pit) é real: volta a confiar no contador do iRacing.
+          const nearLine = d.pct < 0.15 || d.pct > 0.85;
+          if (Math.abs(jump) > 0.5 && Math.abs(jump) < 1.5 && nearLine) off -= Math.round(jump);
+          else if (Math.abs(jump) > 0.5) off = 0;
         }
         pf.off[d.idx] = off;
         d.prog = raw + off;
@@ -378,7 +383,10 @@
           const offKey = (d) => (d.classPos > 0 ? d.classPos : 999);
           const rest = list.filter((d) => !(d.rankProg !== null && d.rankProg !== undefined)).sort((a, b) => offKey(a) - offKey(b));
           for (const d of rest) {
-            const at = racing.filter((o) => offKey(o) < offKey(d)).length;
+            if (offKey(d) >= 999) { racing.push(d); continue; } // sem posição conhecida: vai pro fim
+            // logo depois do último carro na pista que está oficialmente à frente dele (não embaralha os outros)
+            let at = 0;
+            racing.forEach((o, i) => { if (offKey(o) < offKey(d)) at = i + 1; });
             racing.splice(at, 0, d);
           }
           list.length = 0; list.push(...racing);
@@ -879,7 +887,7 @@
         // o tempo oficial pode ter chegado antes da fração zerar
         const rp = this.refPending; this.refPending = null;
         if (rp && sessionTime - rp.at < 5) this.adoptReference(rp.time, rp.invalid, sessionTime);
-      } else if (this.trace && (pct - this.prevPct > 0.05 || pct < this.prevPct - 0.01)) {
+      } else if (this.trace && (pct - this.prevPct > 0.25 || pct < this.prevPct - 0.01)) {
         this.trace.ok = false; // pulou (reset, reboque) ou andou bastante pra trás: essa volta não serve de referência
       }
       if (onPit && this.trace) this.trace.ok = false;

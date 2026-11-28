@@ -167,5 +167,17 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('tempo da volta aparece no overlay de setores', [...lapsShown].join(' ') === '100:-:green 101:1.0:yellow', [...lapsShown].join(' '));
   check('volta da corrida com saída de pista não fica inválida', st.laps.list.every((l) => !l.invalid), st.laps.list.map((l) => l.lap + (l.invalid ? '*' : '')).join(','));
 }
+// 11) (do log real) o iRacing manda -1 em todas as posições por um instante e tem carro na garagem: ninguém pula pra P1
+{
+  const b = new StateBuilder(); const ses = session('Race');
+  ses.SessionInfo.Sessions[1].ResultsPositions = Array.from({ length: N }, (_, i) => ({ CarIdx: i, Position: i + 1, ClassPosition: i, FastestTime: 100 + i, LastTime: 101 }));
+  let st;
+  for (let k = 0; k < 20; k++) {
+    const pct = [0.9, 0.8, 0.7, 0.6, 0.5, -1].map((p) => (p < 0 ? -1 : p + k * 0.001));
+    st = b.build(tel({ SessionTime: 9000 + k / 10, CarIdxLapDistPct: pct, CarIdxLap: [5, 5, 5, 5, 5, -1], CarIdxLapCompleted: [4, 4, 4, 4, 4, -1], CarIdxTrackSurface: [3, 3, 3, 3, 3, -1],
+      CarIdxPosition: k > 10 ? Array(N).fill(-1) : [1, 2, 3, 4, 5, 6], CarIdxClassPosition: k > 10 ? Array(N).fill(-1) : [1, 2, 3, 4, 5, 6] }), ses, { nowMs: k * 100 });
+  }
+  check('carro na garagem não pula pra P1 quando o iRacing manda -1', order(st) === '0,1,2,3,4,5', order(st));
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

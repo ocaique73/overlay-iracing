@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, screen, globalShortcut, shell } = require('
 const path = require('path');
 const { Config, OVERLAYS, PROFILE_KEYS } = require('./config');
 const { setupUpdater } = require('./updater');
+const { setupPerformance } = require('./perf');
 
 // O Windows "pausa" janelas que acha que estão cobertas (o jogo em tela cheia por baixo),
 // e isso atrasava o radar. Desliga essas otimizações pras janelas do overlay.
@@ -429,6 +430,7 @@ function registerIpc() {
 
 app.on('will-quit', () => { if (recorder) recorder.stop(); });
 app.whenReady().then(() => {
+  setupPerformance(app);
   config = new Config(app.getPath('userData'));
   builder = new StateBuilder({ store: pbStore() });
   demoBuilder = new StateBuilder({ store: null });
