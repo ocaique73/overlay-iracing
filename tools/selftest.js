@@ -129,7 +129,7 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
 // 10) setores na corrida: mesmo com saída de pista em toda volta, a diferença por setor aparece
 {
   const b = new StateBuilder(); const ses = session('Race'); ses.SplitTimeInfo = { Sectors: [{ SectorStartPct: 0 }, { SectorStartPct: 0.33 }, { SectorStartPct: 0.66 }] };
-  const laps = [100, 101, 100.6]; let T = 8000; let done = 0; let last = -1; let splits = []; let st;
+  const laps = [100, 101, 100.6]; const lapsShown = new Set(); let T = 8000; let done = 0; let last = -1; let splits = []; let st;
   for (let L = 0; L < laps.length; L++) {
     const lt = laps[L]; const n = Math.round(lt * 60);
     for (let k = 0; k < n; k++) {
@@ -138,12 +138,14 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
       const off = cur > 50 && cur < 51;
       st = b.build(tel({ SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done,
         CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [9, 9, L + 1, 9, 9, 9], CarIdxLapCompleted: [8, 8, done, 8, 8, 8], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
+      if (st.sectors.lapDone) lapsShown.add(st.sectors.lapDone.time + ':' + (st.sectors.lapDone.diff === null ? '-' : st.sectors.lapDone.diff.toFixed(1)) + ':' + st.sectors.lapDone.status);
       const x = st.sectors.latest; if (L === 2 && x && x.split !== null && x.split !== undefined) splits.push(x.k + ':' + x.split.toFixed(2));
     }
     done += 1;
   }
   const u = [...new Set(splits)];
   check('diferença por setor funciona na corrida', u.length >= 2 && u.some((z) => z.startsWith('1:')), u.join(' '));
+  check('tempo da volta aparece no overlay de setores', [...lapsShown].join(' ') === '100:-:green 101:1.0:yellow', [...lapsShown].join(' '));
   check('volta da corrida com saída de pista não fica inválida', st.laps.list.every((l) => !l.invalid), st.laps.list.map((l) => l.lap + (l.invalid ? '*' : '')).join(','));
 }
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');

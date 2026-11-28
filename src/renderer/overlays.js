@@ -426,15 +426,29 @@
         const sp = x && x.split !== null && x.split !== undefined
           ? `<div class="ssplit tnum ${x.split <= 0 ? 'neg' : 'pos'}">${fmtDelta(x.split)}</div>` : '<div class="ssplit"></div>';
         const best = (s.panel && s.panel.bestLap) || -1;
+        // volta completa: por alguns segundos a linha de baixo mostra o tempo da volta e a diferença pra melhor
+        const ld = sec.lapDone && (!x || sec.lapDone.at >= (x.at || 0)) ? sec.lapDone : null;
+        const lapRow = ld
+          ? `<div class="r"><span>${esc(t.sec.lap)}</span><b class="tnum lapc ${ld.status}">${fmtLap(ld.time)}</b></div>`
+          : `<div class="r"><span>${esc(t.sec.current)}</span><b class="tnum">${fmtLap(sec.currentLap)}</b></div>`;
+        const sp2 = ld ? (ld.diff !== null ? `<div class="ssplit tnum ${ld.diff <= 0 ? 'neg' : 'pos'}">${fmtDelta(ld.diff)}</div>` : '<div class="ssplit"></div>') : sp;
         el.innerHTML = `<div class="secfull">
           <div class="r"><span>${esc(t.sec.best)}</span><b class="tnum">${fmtLap(best)}</b></div>
-          <div class="r"><span>${esc(t.sec.current)}</span><b class="tnum">${fmtLap(sec.currentLap)}</b></div>
-          <div class="segs">${segs}</div>${sp}</div>`;
+          ${lapRow}
+          <div class="segs">${segs}</div>${sp2}</div>`;
         return;
       }
 
       // só o setor: mostra o setor que acabou de completar (S1, depois S2...) por alguns segundos e some
       if (!x && ctx.edit) x = { k: 1, v: 36.981, status: 'green', diff: -0.164 };
+      // fechou a volta: depois do último setor aparece o tempo da volta (com a diferença pra sua melhor)
+      const ld = sec.lapDone && (!x || sec.lapDone.at >= (x.at || 0)) ? sec.lapDone : null;
+      if (ld) {
+        const dd = o.diff !== false && ld.diff !== null ? `<span class="sd tnum">${fmtDelta(ld.diff)}</span>` : '';
+        el.innerHTML = `<div class="sectors"><div class="sbox ${ld.status === 'invalid' ? 'invalid' : ld.status}"><span class="sl">${esc(t.sec.lap)}</span>
+          <span class="sv tnum">${fmtLap(ld.time)}</span>${dd}</div></div>`;
+        return;
+      }
       if (!x) { el.innerHTML = ''; return; }
       const d = o.diff !== false && x.diff !== null && x.diff !== undefined ? `<span class="sd tnum">${fmtDelta(x.diff)}</span>` : '';
       el.innerHTML = `<div class="sectors"><div class="sbox ${x.status || ''}"><span class="sl">S${x.k + 1}</span>
@@ -639,7 +653,7 @@
             const top = best && clsSec[i] > 0 && v <= clsSec[i] + 0.0005;
             return `<span class="sec${best ? (top ? ' best' : ' pb') : ''}">${fmtSector(v)}</span>`;
           }).join('') : '';
-          return `<div class="lrow tnum${l.invalid ? ' invalid' : ''}" style="${cols}"><span>${l.lap}</span><span${isBest ? ` class="${clsBest > 0 && l.time <= clsBest + 0.0005 ? 'best' : 'pb'}"` : ''}>${fmtLap(l.time)}</span>
+          return `<div class="lrow tnum${l.invalid || l.offTrack ? ' invalid' : ''}" style="${cols}"><span>${l.lap}</span><span${isBest ? ` class="${clsBest > 0 && l.time <= clsBest + 0.0005 ? 'best' : 'pb'}"` : ''}>${fmtLap(l.time)}</span>
             ${secs}<span class="dl">${isBest ? '—' : fmtDelta(dlt)}</span>${showTemp ? `<span class="tmp">${l.trackTemp ? l.trackTemp.toFixed(0) + '°C' : '-'}</span>` : ''}</div>`;
         }).join('')}
       </div>`;

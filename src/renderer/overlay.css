@@ -194,6 +194,7 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .log .lrow .best { color: var(--purple); }
 .log .lrow .sec { color: #cfd3da; font-weight: 600; }
 .log .lrow .sec.best { color: var(--purple); }
+.log .lrow.invalid { opacity: 0.55; } /* volta inválida / com saída de pista: apagada e riscada */
 .log .lrow.invalid span:nth-child(2) { color: var(--muted); text-decoration: line-through; }
 
 /* ---------- fps ---------- */
@@ -258,3 +259,5 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 /* bandeira do país */
 .flag-c { width: 18px; height: 13px; flex: none; margin-right: 6px; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 .flag-c.none { display: inline-block; box-shadow: none; }
+.sbox.invalid { background: #5a1f1f; } .sbox.invalid .sv { color: #ff8a80; text-decoration: line-through; }
+.secfull .lapc.purple { color: #c084fc; } .secfull .lapc.green { color: #22d36b; } .secfull .lapc.yellow { color: #f5c400; } .secfull .lapc.invalid { color: #ff6b5f; text-decoration: line-through; }

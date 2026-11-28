@@ -111,7 +111,7 @@
       this.sessionBestSectors = {}; // por classe: [s1, s2, ...]
       this.pendingLap = null; // volta completada esperando o iRacing publicar o tempo
       this.lastWritten = null; this.tow = {}; this.lapHadPit = true; this.prevCurLap = undefined;
-      this.finish = null; this.deltaLatch = null;
+      this.finish = null; this.deltaLatch = null; this.lapShow = null;
       this.prevTickLast = -1;
       this.fuelLaps = []; // consumo das últimas voltas limpas
       this.fuelLapStart = null;
@@ -574,6 +574,7 @@
         this.pendingLap = {
           lap: playerLapsDone, at: sessionTime, trackTemp, reset: false, hadPit: this.lapHadPit,
           invalid: !isRace && (this.lapOffTrack || incidents > this.lapIncidentStart), // na corrida o iRacing não invalida volta
+          off: this.lapOffTrack || incidents > this.lapIncidentStart, // saiu da pista / incidente (aparece riscada no log)
         };
         this.lapHadPit = onPitRoad;
         // consumo da volta (só voltas limpas, sem pit nem reabastecimento)
@@ -607,7 +608,10 @@
           const stale = (!differs && p.hadPit) || (lastNow <= 0 && p.hadPit); // volta de saída do box: não entra
           if (!stale) {
             const timed = lastNow > 0;
-            this.laps.push({ lap: p.lap, time: timed ? lastNow : -1, trackTemp: p.trackTemp, invalid: p.invalid || !timed, sectors: null, at: p.at });
+            // volta completa: aparece no overlay de setores por alguns segundos (tempo + diferença pra melhor anterior)
+            const before = this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1);
+            if (timed) this.lapShow = { time: lastNow, invalid: !!p.invalid, prevBest: before, at: sessionTime };
+            this.laps.push({ lap: p.lap, time: timed ? lastNow : -1, trackTemp: p.trackTemp, invalid: p.invalid || !timed, offTrack: !!p.off, sectors: null, at: p.at });
             if (timed) this.adoptReference(lastNow, p.invalid && !isRace, sessionTime); // na corrida toda volta vale
             if (this.laps.length > 60) this.laps.shift();
           }
@@ -763,7 +767,15 @@
         currentLap: num(t.LapCurrentLapTime, -1),
         latest: null, // último setor completado (aparece por alguns segundos e some)
         now: sessionTime,
+        lapDone: null, // volta que acabou de completar: { time, diff, status, at }
       };
+      if (this.lapShow && sessionTime - this.lapShow.at < 6 && sessionTime >= this.lapShow.at) {
+        const ls = this.lapShow; const cb = playerClass ? playerClass.sessionBest : -1;
+        const diff = ls.prevBest > 0 ? ls.time - ls.prevBest : null;
+        // a cor é decidida uma vez só (não fica trocando enquanto a melhor da classe atualiza)
+        if (!ls.status) ls.status = ls.invalid ? 'invalid' : (cb > 0 && ls.time <= cb + 0.0005 && (ls.prevBest <= 0 || ls.time <= ls.prevBest)) ? 'purple' : (diff === null || diff <= 0) ? 'green' : 'yellow';
+        sectorState.lapDone = { time: ls.time, diff, status: ls.status, at: ls.at };
+      }
 
       {
         let latest = null;
