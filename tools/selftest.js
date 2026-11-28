@@ -97,5 +97,13 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   step(6, 0x10000, true, false); step(7, 0x10000, true, true); step(8, 0x4, true, false); step(14, 0x4, false, false);
   check('passos da punição', seq.join(' ') === 'go pitRoad go notServed pitRoad inStall cumprida -', seq.join(' '));
 }
+// 8) relógio da sessão: acaba o tempo, iRacing começa a contar a desaceleração -> fica em 0:00
+{
+  const b = new StateBuilder(); const ses = session('Race'); ses.SessionInfo.Sessions[1].SessionTime = '1200.0000 sec';
+  const seen = [];
+  const step = (k, state, remain) => { const st = b.build(tel({ SessionTime: 4000 + k, SessionState: state, SessionTimeRemain: remain, CarIdxLapDistPct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], CarIdxLap: Array(N).fill(4), CarIdxLapCompleted: Array(N).fill(3) }), ses, { nowMs: k * 1000 }); seen.push(Math.round(st.session.timeRemain)); };
+  step(0, 3, 300); step(1, 4, 1200); step(2, 4, 3); step(3, 4, 0); step(4, 4, -1); step(5, 5, 180); step(6, 6, 170);
+  check('relógio não reinicia depois do fim', seen.join(' ') === '1200 1200 3 0 0 0 0', seen.join(' '));
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

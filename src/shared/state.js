@@ -677,10 +677,22 @@
 
       // ---------- sessão ----------
       const timeTotal = parseSeconds(cur.SessionTime);
+      // relógio da sessão: depois da bandeirada o iRacing passa a contar o tempo da volta de desaceleração
+      // (parecia que a corrida tinha recomeçado). Agora: antes da largada mostra o tempo total, na
+      // bandeirada/desaceleração fica parado em 0:00 e, correndo, o relógio nunca volta pra trás.
+      const ssClock = num(t.SessionState, 0);
+      let clock = num(t.SessionTimeRemain, -1);
+      const ck = this.clock && this.clock.num === sessionNum ? this.clock : (this.clock = { num: sessionNum, last: null, at: 0 });
+      if (ssClock >= 5) clock = 0;
+      else if (isRace && ssClock > 0 && ssClock < 4 && timeTotal > 0) clock = timeTotal;
+      else if (clock >= 0 && ck.last !== null && ssClock === 4 && clock > ck.last + 2) clock = Math.max(0, ck.last - (sessionTime - ck.at));
+      if (clock < 0 && timeTotal > 0 && ssClock === 4 && ck.last !== null) clock = 0;
+      if (ssClock === 4 && clock >= 0) { ck.last = clock; ck.at = sessionTime; }
       const session = {
         type: sessionType,
         name: cur.SessionName || sessionType,
-        timeRemain: num(t.SessionTimeRemain, -1),
+        timeRemain: clock,
+        ended: ssClock >= 5,
         timeTotal,
         lapsTotal: /^\d+$/.test(String(cur.SessionLaps)) ? parseInt(cur.SessionLaps, 10) : 0,
         lapsRemain: num(t.SessionLapsRemainEx, -1),
