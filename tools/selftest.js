@@ -107,14 +107,16 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
 }
 // 9) delta "sua melhor volta": simula o iRacing de verdade (LapBestLapTime conta volta inválida,
 //    o delta dele é contra essa volta, a classificação oficial só tem volta válida)
-function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest0 = -1, okDrop = [] }) {
+function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest0 = -1, okDrop = [], clockLag = 0, irBias = 0 }) {
   const b = new StateBuilder(); const ses = session(type);
   let T = 7000 + startLap * 200; let done = startLap; let last = -1; const out = []; let st;
   let irBest = irBest0; let validBest = offBest; const res = () => (validBest > 0 ? [{ CarIdx: PLAYER, Position: 1, ClassPosition: 0, FastestTime: validBest, LastTime: last }] : []);
   for (let L = 0; L < laps.length; L++) {
     const lt = laps[L]; const n = Math.round(lt * 60); const bad = invalid.includes(L);
     for (let k = 0; k < n; k++) {
-      const cur = k / 60; const pct = (cur / lt) % 1; T += 1 / 60;
+      const cur0 = k / 60; const pct = (cur0 / lt) % 1; T += 1 / 60;
+      // iRacing real: o relógio da volta anterior continua por clockLag s depois da linha
+      const cur = (L > 0 && cur0 < clockLag) ? laps[L - 1] + cur0 : cur0;
       if (k === 90 && L >= 1) {
         last = laps[L - 1];
         if (irBest < 0 || last < irBest) irBest = last; // iRacing: melhor volta mesmo inválida (na corrida e no treino)
@@ -122,7 +124,7 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
       }
       ses.SessionInfo.Sessions[1].ResultsPositions = res();
       const off = bad && cur > 30 && cur < 31;
-      const irDelta = irBest > 0 ? cur - pct * irBest : 0;
+      const irDelta = irBest > 0 ? cur0 - pct * irBest - irBias * pct : 0;
       const ok = irBest > 0 && !okDrop.some(([a, z]) => L === a[0] && cur > a[1] && cur < z);
       st = b.build(tel({ SessionNum: 1, SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done, LapBestLapTime: irBest, LapDeltaToBestLap: irDelta, LapDeltaToBestLap_OK: ok,
         CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, done + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
@@ -144,6 +146,10 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('corrida: toda volta vale, delta igual ao do iRacing', r === 'nada -1.00 0.50 meio:ok -0.20', r);
   r = deltaRun({ type: 'Practice', laps: [101, 100.6, 100.9] });
   check('treino limpo', r === 'nada -0.40 meio:ok 0.30', r);
+  // do log real: relógio da volta atrasa 1,5 s na linha e o delta do iRacing erra ~0,34 s por volta
+  r = deltaRun({ type: 'Race', laps: [82.3, 81.2, 80.75, 81.1, 81.09], clockLag: 1.5, irBias: 0.34 });
+  // (a 2ª volta ainda usa o do iRacing, porque a 1ª volta não foi gravada inteira; dali em diante é o nosso)
+  check('log real: delta na linha bate com o tempo da volta', r === 'nada -1.44 -0.45 0.35 meio:ok 0.34', r);
 }
 // 10) setores na corrida: mesmo com saída de pista em toda volta, a diferença por setor aparece
 {

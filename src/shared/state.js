@@ -251,8 +251,8 @@
       // 2) depois disso, a distância de cada carro só anda de forma contínua: quando a fração vira na linha
       //    um quadro antes (ou depois) do contador de voltas, o salto de 1 volta é descartado.
       const ssStart = num(t.SessionState, 0);
-      const pf = this.progFix || (this.progFix = { off: {}, prev: {}, greenAt: null, sawGrid: false });
-      if (!isRace || ssStart < 4) { pf.off = {}; pf.prev = {}; pf.greenAt = null; pf.sawGrid = isRace && ssStart > 0 && ssStart < 4; }
+      const pf = this.progFix || (this.progFix = { off: {}, prev: {}, prevPct: {}, start: {}, greenAt: null, sawGrid: false });
+      if (!isRace || ssStart < 4) { pf.off = {}; pf.prev = {}; pf.prevPct = {}; pf.start = {}; pf.greenAt = null; pf.sawGrid = isRace && ssStart > 0 && ssStart < 4; }
       else if (pf.greenAt === null && pf.sawGrid) pf.greenAt = sessionTime; // só quando a largada foi vista (não ao conectar no meio)
       const firstLap = Math.max(0, ...drivers.map((d) => d.lapsDone)) <= 2;
       const startWin = isRace && ssStart === 4 && pf.greenAt !== null && sessionTime - pf.greenAt < 12 && firstLap;
@@ -264,23 +264,30 @@
       }
       for (const d of drivers) {
         const inW = d.surface !== -1 && d.pct >= 0;
-        if (!inW) { delete pf.prev[d.idx]; d.prog = null; continue; }
+        if (!inW) { delete pf.prev[d.idx]; delete pf.prevPct[d.idx]; d.prog = null; continue; }
         const raw = d.lap + d.pct;
         let off = pf.off[d.idx] || 0;
         if (anchor) {
           let rel = d.pct - anchor.pct; if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
           off = Math.round((anchor.lap + anchor.pct + rel) - raw);
         } else if (pf.prev[d.idx] !== undefined) {
+          const pp = pf.prevPct[d.idx];
           const jump = raw + off - pf.prev[d.idx];
-          // salto de ~1 volta perto da linha = fração e contador de voltas fora de sincronia: corrige.
-          // Qualquer outro salto (reset, reboque, pit) é real: volta a confiar no contador do iRacing.
-          const nearLine = d.pct < 0.15 || d.pct > 0.85;
-          if (Math.abs(jump) > 0.5 && Math.abs(jump) < 1.5 && nearLine) off -= Math.round(jump);
-          else if (Math.abs(jump) > 0.5) off = 0;
+          if (off !== 0 && Math.abs(raw - pf.prev[d.idx]) < 0.5 && !pf.start[d.idx]) off = 0; // o contador alcançou: tira a correção
+          else if (Math.abs(jump) > 0.5) {
+            // só é "fora de sincronia" quando a fração está passando pela linha nesse instante
+            // (virou e o contador não subiu, ou o contador subiu antes de virar). Parado no box o iRacing
+            // às vezes conta a volta sem a fração mudar: isso é real (antes deixava o carro 1 volta pra trás).
+            const wrapping = pp !== undefined && pp > 0.85 && (d.pct < 0.15 || d.pct > 0.85);
+            if (wrapping && Math.abs(jump) < 1.5) off -= Math.round(jump);
+            else { off = 0; pf.start[d.idx] = false; }
+          }
         }
+        if (anchor) pf.start[d.idx] = off !== 0; // correção da largada: fica valendo a corrida toda
         pf.off[d.idx] = off;
         d.prog = raw + off;
         pf.prev[d.idx] = d.prog;
+        pf.prevPct[d.idx] = d.pct;
       }
 
       const tow = this.tow || (this.tow = {});
@@ -293,7 +300,10 @@
         if (!inWorld && prev.racing && !d.onPit) towed = towed || { prog: prev.prog };
         if (inWorld) towed = null;
         d.racing = racingNow || !!towed;
-        d.rankProg = racingNow ? live : (towed ? towed.prog : null);
+        // no pit lane/box o carro continua contando pela distância real (o pit fica do lado da reta);
+        // na garagem fica parado na última distância conhecida (quem para no box cai naturalmente).
+        // Antes ia pela posição oficial, que no 1º giro ainda é a do grid e jogava quem estava no box na frente.
+        d.rankProg = inWorld ? live : (towed ? towed.prog : (prev.prog !== undefined && prev.prog !== null ? prev.prog : null));
         tow[d.idx] = { racing: racingNow, prog: live !== null ? live : prev.prog, towed };
       }
 
@@ -682,16 +692,19 @@
       const irOk = deltas.best !== null;
       let deltaVal = null; let deltaSrc = null;
       if (!onPitRoad && refBest > 0) {
-        if (irOk && irBestT > 0 && Math.abs(irBestT - refBest) < 0.002) { deltaVal = deltas.best; deltaSrc = 'iracing'; }
-        else if (own !== null && this.ref && Math.abs(this.ref.time - refBest) < 0.002) { deltaVal = own; deltaSrc = 'own'; }
+        // 1º o nosso (no log real o do iRacing errava ~0,34 s por volta contra o tempo que a volta deu);
+        // o do iRacing só enquanto ainda não temos a sua volta gravada (logo depois de abrir o app)
+        if (own !== null && this.ref && Math.abs(this.ref.time - refBest) < 0.002) { deltaVal = own; deltaSrc = 'own'; }
+        else if (irOk && irBestT > 0 && Math.abs(irBestT - refBest) < 0.002) { deltaVal = deltas.best; deltaSrc = 'iracing'; }
         else if (irOk && irBestT > 0 && player && player.pct >= 0) { deltaVal = deltas.best + (irBestT - refBest) * player.pct; deltaSrc = 'ajustado'; }
         else if (own !== null && this.ref) { deltaVal = own; deltaSrc = 'own'; }
       }
+      if (isRace && player && player.finished) deltaVal = null; // terminou a corrida: volta de desaceleração não tem delta
       const refTime = refBest;
       // travou (mesmo valor por mais de 1,5 s): esconde em vez de mostrar um número parado
       if (deltaVal !== null) {
         const ds = this.deltaStale;
-        if (ds && Math.abs(deltaVal - ds.v) < 0.0001) { if (sessionTime - ds.at > 1.5) deltaVal = null; }
+        if (ds && Math.abs(deltaVal - ds.v) < 0.0001) { if (sessionTime - ds.at > 3) deltaVal = null; }
         else this.deltaStale = { v: deltaVal, at: sessionTime };
       }
       const delta = {
@@ -877,13 +890,16 @@
     }
 
     // Grava a volta atual (fração da pista x tempo) e devolve o delta contra a referência.
+    // Visto no log real: depois de cruzar a linha o iRacing ainda continua contando o relógio da volta
+    // anterior por ~1,5 s (LapCurrentLapTime só zera depois). Nesse intervalo não grava nada e o delta
+    // fica parado no valor com que você cruzou a linha (o resultado da volta).
     deltaTick(player, curTime, sessionTime, onPit) {
       if (!player || player.pct < 0) { this.trace = null; this.prevPct = -1; return null; }
       const pct = player.pct;
       if (this.prevPct >= 0 && pct < this.prevPct - 0.5) {
         // cruzou a linha: a volta gravada vira candidata a referência
-        if (this.trace && this.trace.ok && this.trace.pts.length > 50 && this.trace.pts[0][0] < 0.03) this.candidate = this.trace;
-        this.trace = { pts: [], ok: !onPit };
+        if (this.trace && this.trace.ok && this.trace.pts.length > 50 && this.trace.pts[0][0] < 0.1) this.candidate = this.trace;
+        this.trace = { pts: [], ok: !onPit, hold: curTime > 5, lineAt: sessionTime };
         // o tempo oficial pode ter chegado antes da fração zerar
         const rp = this.refPending; this.refPending = null;
         if (rp && sessionTime - rp.at < 5) this.adoptReference(rp.time, rp.invalid, sessionTime);
@@ -891,20 +907,24 @@
         this.trace.ok = false; // pulou (reset, reboque) ou andou bastante pra trás: essa volta não serve de referência
       }
       if (onPit && this.trace) this.trace.ok = false;
-      if (this.trace && curTime >= 0) {
-        const pts = this.trace.pts;
+      const tr = this.trace;
+      if (tr && tr.hold && (curTime < 5 || sessionTime - tr.lineAt > 4)) tr.hold = false; // relógio da volta nova começou
+      if (tr && !tr.hold && curTime >= 0) {
+        const pts = tr.pts;
         if (!pts.length || pct > pts[pts.length - 1][0]) pts.push([pct, curTime]);
       }
       this.prevPct = pct;
       // o relógio da volta parou de andar: trata como travado
       if (curTime !== this.lastCur) { this.lastCur = curTime; this.lastCurAt = sessionTime; }
       if (sessionTime - (this.lastCurAt || 0) > 1) return null;
-      // referência: a melhor volta válida; enquanto não tiver nenhuma válida, a melhor volta completa mesmo inválida
-      // (antes, depois de uma volta inválida ou de uma rodada, o delta sumia)
+      // referência: a melhor volta válida (a mesma da classificação)
       const ref = this.ref;
-      if (!ref || curTime < 0 || !this.trace || onPit) return null;
+      if (!ref || curTime < 0 || !tr || onPit) return null;
       this.refInUse = ref;
-      return curTime - interpRef(ref.pts, pct, ref.time);
+      if (tr.hold) return this.lastOwn !== undefined ? this.lastOwn : null; // resultado da volta que acabou
+      const v = curTime - interpRef(ref.pts, pct, ref.time);
+      this.lastOwn = v;
+      return v;
     }
 
     adoptReference(lapTime, invalid, now) {
