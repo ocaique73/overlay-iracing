@@ -189,5 +189,23 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   }
   check('carro na garagem não pula pra P1 quando o iRacing manda -1', order(st) === '0,1,2,3,4,5', order(st));
 }
+// 12) (do log real) volta inválida no quali: o iRacing manda -1, mas o lap log mostra o tempo (riscado)
+{
+  const b = new StateBuilder(); const ses = session('Qualify');
+  const laps = [101, 99.5, 100.8]; let T = 500; let done = 0; let last = -1; let st;
+  for (let L = 0; L < laps.length; L++) {
+    const lt = laps[L]; const n = Math.round(lt * 60);
+    for (let k = 0; k < n; k++) {
+      const cur = k / 60; const pct = (cur / lt) % 1; T += 1 / 60;
+      if (k === 90 && L >= 1) last = L - 1 === 1 ? -1 : laps[L - 1];
+      const off = L === 1 && cur > 30 && cur < 31;
+      st = b.build(tel({ SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done,
+        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, L + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
+    }
+    done += 1;
+  }
+  const lv = st.laps.list.find((l) => l.lap === 2);
+  check('volta inválida aparece com o tempo (riscada)', lv && lv.invalid && Math.abs(lv.time - 99.5) < 0.05, lv ? lv.time.toFixed(3) : 'sem volta 2');
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

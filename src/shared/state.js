@@ -625,11 +625,14 @@
           // volta de saída do box: o iRacing não cronometra; se o que está lá é o tempo antigo, ignora
           const stale = (!differs && p.hadPit) || (lastNow <= 0 && p.hadPit); // volta de saída do box: não entra
           if (!stale) {
-            const timed = lastNow > 0;
+            let timed = lastNow > 0;
+            // volta inválida: o iRacing não dá o tempo (-1), então usa o que medimos na linha
+            const ml = this.measuredLap;
+            const measured = !timed && ml && Math.abs(ml.at - p.at) < 5 && ml.time > 10 ? ml.time : -1;
             // volta completa: aparece no overlay de setores por alguns segundos (tempo + diferença pra melhor anterior)
             const before = this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1);
             if (timed) this.lapShow = { time: lastNow, invalid: !!p.invalid, prevBest: before, at: sessionTime };
-            this.laps.push({ lap: p.lap, time: timed ? lastNow : -1, trackTemp: p.trackTemp, invalid: p.invalid || !timed, offTrack: !!p.off, sectors: null, at: p.at });
+            this.laps.push({ lap: p.lap, time: timed ? lastNow : measured, trackTemp: p.trackTemp, invalid: p.invalid || !timed, offTrack: !!p.off, measured: measured > 0, sectors: null, at: p.at });
             if (timed) this.adoptReference(lastNow, p.invalid && !isRace, sessionTime); // na corrida toda volta vale
             if (this.laps.length > 60) this.laps.shift();
           }
@@ -900,9 +903,15 @@
     // anterior por ~1,5 s (LapCurrentLapTime só zera depois). Nesse intervalo não grava nada e o delta
     // fica parado no valor com que você cruzou a linha (o resultado da volta).
     deltaTick(player, curTime, sessionTime, onPit) {
-      if (!player || player.pct < 0) { this.trace = null; this.prevPct = -1; return null; }
+      if (!player || player.pct < 0) { this.trace = null; this.prevPct = -1; this.lineCrossAt = undefined; return null; }
       const pct = player.pct;
       if (this.prevPct >= 0 && pct < this.prevPct - 0.5) {
+        // tempo da volta medido por nós (hora exata em que cruzou a linha). Serve pra volta inválida,
+        // que o iRacing não publica (manda -1), continuar aparecendo no lap log (riscada).
+        const span = (1 - this.prevPct) + pct;
+        const tc = this.prevT !== undefined && span > 0 ? this.prevT + (sessionTime - this.prevT) * ((1 - this.prevPct) / span) : sessionTime;
+        if (this.lineCrossAt !== undefined && this.trace && this.trace.pts.length > 20) this.measuredLap = { time: tc - this.lineCrossAt, at: sessionTime };
+        this.lineCrossAt = tc;
         // cruzou a linha: a volta gravada vira candidata a referência
         if (this.trace && this.trace.ok && this.trace.pts.length > 50 && this.trace.pts[0][0] < 0.1) this.candidate = this.trace;
         this.trace = { pts: [], ok: !onPit, hold: curTime > 5, lineAt: sessionTime };
@@ -919,7 +928,7 @@
         const pts = tr.pts;
         if (!pts.length || pct > pts[pts.length - 1][0]) pts.push([pct, curTime]);
       }
-      this.prevPct = pct;
+      this.prevPct = pct; this.prevT = sessionTime;
       // o relógio da volta parou de andar: trata como travado
       if (curTime !== this.lastCur) { this.lastCur = curTime; this.lastCurAt = sessionTime; }
       if (sessionTime - (this.lastCurAt || 0) > 1) return null;

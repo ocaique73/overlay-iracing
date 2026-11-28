@@ -195,7 +195,7 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .log .lrow .sec { color: #cfd3da; font-weight: 600; }
 .log .lrow .sec.best { color: var(--purple); }
 .log .lrow.invalid { opacity: 0.55; } /* volta inválida / com saída de pista: apagada e riscada */
-.log .lrow.invalid span:nth-child(2) { color: var(--muted); text-decoration: line-through; }
+.log .lrow.invalid span:nth-child(2) { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; } /* risco fininho: o tempo continua legível */
 
 /* ---------- fps ---------- */
 .fps { height: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 6px; background: var(--bg); font-weight: 800; font-size: 15px; }
