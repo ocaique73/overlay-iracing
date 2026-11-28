@@ -434,7 +434,8 @@ app.whenReady().then(() => {
   demoBuilder = new StateBuilder({ store: null });
   registerIpc();
   createPanel();
-  setupUpdater((u) => { if (panelWin && !panelWin.isDestroyed()) panelWin.webContents.send('update:state', u); });
+  const upd = setupUpdater((u) => { if (panelWin && !panelWin.isDestroyed()) panelWin.webContents.send('update:state', u); });
+  if (panelWin) { panelWin.on('focus', () => upd.checkSoon()); panelWin.on('show', () => upd.checkSoon()); }
   config.active = desiredProfile();
   syncWindows();
   globalShortcut.register('CommandOrControl+Shift+L', () => setLocked(!config.data.locked));

@@ -179,7 +179,6 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'lock') api.setLocked(!cfg.locked);
     else if (b.id === 'updBtn') api.installUpdate();
-    else if (b.id === 'checkUpd') api.checkUpdate();
     else if (b.id === 'logos') api.openLogos();
     else if (b.id === 'openLogs') api.openLogs();
     else if (b.dataset.pick) { sel = b.dataset.pick; try { localStorage.setItem('sel', sel); } catch (err) { /* ok */ } render(); }
@@ -214,13 +213,12 @@
   function renderUpdate() {
     const t = tr().upd; const b = $('#updBtn');
     if (!b) return;
-    const show = ['available', 'downloading', 'ready'].includes(upd.state);
+    const show = ['available', 'downloading', 'ready'].includes(upd.state) || (upd.state === 'error' && upd.latest);
     b.classList.toggle('hidden', !show);
-    if (upd.state === 'available') b.textContent = `⬇ ${t.available} ${upd.latest}`;
-    else if (upd.state === 'downloading') b.textContent = `${t.downloading} ${upd.percent || 0}%`;
+    if (upd.state === 'available' || upd.state === 'error') b.textContent = `⬇ ${t.available} ${upd.latest}`;
+    else if (upd.state === 'downloading') b.textContent = `${t.downloading} ${upd.latest || ''} ${upd.percent || 0}%`;
     else if (upd.state === 'ready') b.textContent = t.ready;
     $('#verTxt').textContent = `${t.version} ${upd.version || ''}${upd.state === 'uptodate' ? ' · ' + t.uptodate : upd.state === 'checking' ? ' · ' + t.checking : upd.state === 'error' ? ' · ' + t.error : ''}`;
-    const c = $('#checkUpd'); c.textContent = t.check; c.classList.toggle('hidden', upd.state === 'dev');
   }
   if (api.getUpdate) {
     api.getUpdate().then((u) => { upd = u; if (cfg) renderUpdate(); });
