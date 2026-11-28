@@ -20,8 +20,8 @@ function setupUpdater(send) {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('checking-for-update', () => { if (st.state !== 'downloading') { st.state = 'checking'; push(); } });
-  autoUpdater.on('update-available', (i) => { st.state = 'available'; st.latest = i.version; push(); });
-  autoUpdater.on('update-not-available', () => { st.state = 'uptodate'; push(); });
+  autoUpdater.on('update-available', (i) => { st.latest = i.version; if (st.state !== 'downloading') st.state = 'available'; push(); });
+  autoUpdater.on('update-not-available', () => { if (st.state !== 'downloading') { st.state = 'uptodate'; push(); } });
   autoUpdater.on('download-progress', (p) => { st.state = 'downloading'; st.percent = Math.round(p.percent || 0); push(); });
   autoUpdater.on('update-downloaded', () => {
     st.state = 'ready'; push();
@@ -34,11 +34,19 @@ function setupUpdater(send) {
   ipcMain.on('update:check', check);
   ipcMain.on('update:install', () => {
     if (st.state !== 'available' && st.state !== 'error') return;
+    // procura de novo na hora de instalar: se saiu outra versão depois do último aviso,
+    // baixa direto a mais nova (pula as do meio) em vez da que foi encontrada lá atrás
     st.state = 'downloading'; st.percent = 0; push();
-    autoUpdater.downloadUpdate().catch((e) => { st.state = 'error'; st.error = String(e && e.message).slice(0, 160); push(); });
+    autoUpdater.checkForUpdates()
+      .then((r) => {
+        if (r && r.updateInfo) st.latest = r.updateInfo.version;
+        st.state = 'downloading'; push();
+        return autoUpdater.downloadUpdate();
+      })
+      .catch((e) => { st.state = 'error'; st.error = String(e && e.message).slice(0, 160); push(); });
   });
   setTimeout(check, 5000);
-  setInterval(check, 30 * 60 * 1000);
+  setInterval(check, 10 * 60 * 1000);
 }
 
 module.exports = { setupUpdater };
