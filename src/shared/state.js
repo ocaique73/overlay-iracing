@@ -109,7 +109,8 @@
       this.lapOffTrack = false;
       this.sessionBestSectors = {}; // por classe: [s1, s2, ...]
       this.pendingLap = null; // volta completada esperando o iRacing publicar o tempo
-      this.lastWritten = -1; this.tow = {};
+      this.lastWritten = null; this.tow = {}; this.lapHadPit = true; this.prevCurLap = undefined;
+      this.finish = null; this.deltaLatch = null;
       this.prevTickLast = -1;
       this.fuelLaps = []; // consumo das últimas voltas limpas
       this.fuelLapStart = null;
@@ -189,7 +190,8 @@
         else if (!(lastT > 0) && off && off.last > 0) lastT = off.last;
         // melhor volta: vale a oficial; sem ela, a da telemetria
         let bestT = off && off.best > 0 ? off.best : num(bestLaps[idx], -1);
-        if (isMe && !(bestT > 0) && myBest > 0) bestT = myBest;
+        // a sua melhor volta é a mesma que o delta usa (LapBestLapTime), pra classificação, log e delta baterem
+        if (isMe && myBest > 0) bestT = myBest;
         const car = this.trackCar(idx, num(lapPct[idx], -1), num(lapsDone[idx], -1), sessionTime,
           sectors, !!onPit[idx], lastT, nowMs);
         drivers.push({
@@ -246,6 +248,33 @@
         d.rankProg = racingNow ? live : (towed ? towed.prog : null);
         tow[d.idx] = { racing: racingNow, prog: live !== null ? live : prev.prog, towed };
       }
+
+      // depois da bandeirada: quem cruzou a linha terminou e fica parado na posição (passar alguém na
+      // volta de desaceleração não conta). Igual ao Marble Trace: a bandeirada "sai" quando o líder cruza.
+      const ssNow = num(t.SessionState, 0);
+      if (isRace && ssNow >= 5) {
+        const f = this.finish || (this.finish = { leaderBefore: Math.max(0, ...Object.values(this.prevLapsDone || {})), atFlag: null, done: {} });
+        const leaderNow = Math.max(0, ...drivers.map((d) => d.lapsDone));
+        if (!f.atFlag && (ssNow >= 6 || leaderNow > f.leaderBefore)) f.atFlag = { ...(this.prevLapsDone || {}) };
+        if (f.atFlag) {
+          for (const d of drivers) {
+            if (f.atFlag[d.idx] === undefined) f.atFlag[d.idx] = d.lapsDone;
+            const crossed = d.lapsDone > f.atFlag[d.idx];
+            const left = d.surface === -1 && d.lap > 0;
+            if ((crossed || left) && !f.done[d.idx]) f.done[d.idx] = { prog: d.lapsDone + 1, at: sessionTime };
+          }
+        }
+        for (const d of drivers) {
+          const fd = f.done[d.idx];
+          if (fd) { d.rankProg = fd.prog; d.finishedAt = fd.at; d.finished = true; }
+        }
+      } else if (!isRace || ssNow < 5) this.finish = null;
+      this.prevLapsDone = Object.fromEntries(drivers.map((d) => [d.idx, d.lapsDone]));
+
+      // largada: antes da bandeira verde a ordem é o grid (resultado do quali), não a posição na pista
+      const grid = {};
+      const qres = ((s.QualifyResultsInfo || {}).Results) || arr((sessions.find((x) => /qual/i.test(String(x.SessionType || ''))) || {}).ResultsPositions);
+      for (const r of arr(qres)) grid[num(r.CarIdx, -1)] = { pos: num(r.Position, -1) + 1, cls: num(r.ClassPosition, -1) + 1 };
 
       const byIdx = {};
       for (const d of drivers) byIdx[d.idx] = d;
@@ -306,7 +335,7 @@
           // o iRacing só atualiza a posição oficial na linha de chegada: em corrida, quem está correndo
           // vai pela distância ao vivo; quem está no box/garagem entra pela posição oficial no meio deles
           const racing = list.filter((d) => d.rankProg !== null && d.rankProg !== undefined)
-            .sort((a, b) => (b.rankProg - a.rankProg) || official(a, b));
+            .sort((a, b) => (b.rankProg - a.rankProg) || ((a.finishedAt || 1e9) - (b.finishedAt || 1e9)) || official(a, b));
           const offKey = (d) => (d.classPos > 0 ? d.classPos : 999);
           const rest = list.filter((d) => !(d.rankProg !== null && d.rankProg !== undefined)).sort((a, b) => offKey(a) - offKey(b));
           for (const d of rest) {
@@ -315,7 +344,9 @@
           }
           list.length = 0; list.push(...racing);
         } else if (isRace) {
-          list.sort((a, b) => official(a, b) || byBest(a, b));
+          // antes da largada: grid do quali; sem grid, a posição oficial
+          const gk = (d) => (grid[d.idx] && grid[d.idx].cls > 0 ? grid[d.idx].cls : (d.classPos > 0 ? 500 + d.classPos : 999));
+          list.sort((a, b) => (gk(a) - gk(b)) || official(a, b) || byBest(a, b));
         } else {
           // treino/quali: a ordem oficial do iRacing; quem ainda não está nela entra pela melhor volta
           const offc = (d) => (d.offClassPos > 0 && d.best > 0 ? d.offClassPos : 999);
@@ -454,15 +485,23 @@
       const onPitRoad = !!t.OnPitRoad || !!(player && player.onPit);
       const own = this.deltaTick(player, num(t.LapCurrentLapTime, -1), sessionTime, onPitRoad);
       if (num(t.PlayerTrackSurface, 3) === 0) this.lapOffTrack = true;
-      if (onPitRoad) this.fuelLapDirty = true;
+      if (onPitRoad) { this.fuelLapDirty = true; this.lapHadPit = true; }
+      // primeira leitura da sessão: o tempo que já está lá é de antes (não é volta nova)
+      if (this.lastWritten === null) this.lastWritten = lastNow;
       if (fuel >= 0 && this.prevFuel !== null && fuel > this.prevFuel + 0.05) this.fuelLapDirty = true; // reabasteceu
       if (this.playerLapsDone === -1) { this.playerLapsDone = playerLapsDone; this.lapIncidentStart = incidents; }
       if (playerLapsDone > this.playerLapsDone) {
         // o iRacing marca a volta como completa antes de atualizar LapLastLapTime: guarda e espera o tempo novo
+        // volta anterior que ficou sem tempo publicado: entra sem tempo, em vez de sumir
+        if (this.pendingLap) {
+          const q = this.pendingLap;
+          this.laps.push({ lap: q.lap, time: -1, trackTemp: q.trackTemp, invalid: true, sectors: null, at: q.at });
+        }
         this.pendingLap = {
-          lap: playerLapsDone, prevLast: this.lastWritten, at: sessionTime, trackTemp,
+          lap: playerLapsDone, at: sessionTime, trackTemp, reset: false, hadPit: this.lapHadPit,
           invalid: this.lapOffTrack || incidents > this.lapIncidentStart,
         };
+        this.lapHadPit = onPitRoad;
         // consumo da volta (só voltas limpas, sem pit nem reabastecimento)
         if (fuel >= 0) {
           if (this.fuelLapStart !== null && !this.fuelLapDirty) {
@@ -478,21 +517,29 @@
       }
       if (this.pendingLap) {
         const p = this.pendingLap;
-        // o iRacing publica o tempo da volta com atraso variável: às vezes um quadro ANTES da contagem subir,
-        // às vezes uns quadros depois. Compara com o último tempo gravado (não com o quadro anterior),
-        // e depois de 1 s na volta nova aceita o que estiver lá (pode ser uma volta com o mesmo tempo da anterior)
+        // Regras do Marble Trace pro LapLastLapTime:
+        // - só olha depois que o relógio da volta nova zerou (senão ainda é o fim da volta anterior);
+        // - o tempo vale se for diferente do ÚLTIMO TEMPO GRAVADO (o iRacing publica com atraso variável);
+        // - igual ao último gravado: espera 1 s na volta nova (pode ser o iRacing atrasado);
+        // - negativo = volta sem tempo (pit, reset, volta de saída): entra no log sem tempo.
         const curLap = num(t.LapCurrentLapTime, 0);
-        const settled = lastNow > 0 && (Math.abs(lastNow - (p.prevLast || -1)) > 1e-4 || (curLap >= 1 && sessionTime - p.at >= 1));
+        if (curLap < 2 || curLap < (this.prevCurLap === undefined ? 1e9 : this.prevCurLap)) p.reset = true;
+        const differs = Math.abs(lastNow - this.lastWritten) > 1e-4;
+        const settled = p.reset && lastNow !== 0 && (differs || curLap >= LAP_SETTLE_S);
         if (settled) {
           this.lastWritten = lastNow;
-          this.laps.push({ lap: p.lap, time: lastNow, trackTemp: p.trackTemp, invalid: p.invalid, sectors: null, at: p.at });
-          this.adoptReference(lastNow, p.invalid, sessionTime);
-          if (this.laps.length > 60) this.laps.shift();
           this.pendingLap = null;
-        } else if (sessionTime - p.at > 6) {
-          this.pendingLap = null; // volta sem tempo (ex.: reset): não entra no log
+          // volta de saída do box: o iRacing não cronometra; se o que está lá é o tempo antigo, ignora
+          const stale = (!differs && p.hadPit) || (lastNow <= 0 && p.hadPit); // volta de saída do box: não entra
+          if (!stale) {
+            const timed = lastNow > 0;
+            this.laps.push({ lap: p.lap, time: timed ? lastNow : -1, trackTemp: p.trackTemp, invalid: p.invalid || !timed, sectors: null, at: p.at });
+            if (timed) this.adoptReference(lastNow, p.invalid, sessionTime);
+            if (this.laps.length > 60) this.laps.shift();
+          }
         }
       }
+      this.prevCurLap = num(t.LapCurrentLapTime, 0);
       this.prevTickLast = lastNow;
       if (fuel >= 0) this.prevFuel = fuel;
       // setores da volta: chegam junto com a passagem pela linha (pode ser um tick antes ou depois)
@@ -502,7 +549,7 @@
         if (Math.abs(pc.sectorsLastAt - l.at) < 1.5) l.sectors = pc.sectorsLast.slice();
         else if (sessionTime - l.at > 3) l.sectors = [];
       }
-      const validTimes = this.laps.filter((l) => !l.invalid).map((l) => l.time);
+      const validTimes = this.laps.filter((l) => !l.invalid && l.time > 0).map((l) => l.time);
       const logBest = validTimes.length ? Math.min(...validTimes) : -1;
 
       // ---------- delta ----------
@@ -520,15 +567,24 @@
           this.store.setPB(pbKey, bestLap); personalBest = bestLap;
         }
       }
-      // delta calculado pelo próprio app contra a sua melhor volta válida da sessão (não para quando sai da pista);
-      // enquanto não tem volta de referência, usa o do iRacing se ele tiver
-      let deltaVal = null; let refTime = -1;
-      // delta direto do iRacing (contra a sua melhor volta da sessão), como o Marble Trace faz.
-      // O cálculo próprio (own) fica só como reserva se o iRacing não estiver mandando o dele.
+      // Delta direto do iRacing, como o Marble Trace. Três referências (escolhe no overlay):
+      // sua melhor volta, a melhor da sessão (de qualquer um) ou a sua volta otimizada (melhores setores).
+      const dRef = (name) => (t[name] !== undefined && t[`${name}_OK`] !== false ? num(t[name], 0) : null);
+      const deltas = {
+        best: dRef('LapDeltaToBestLap'),
+        sessionBest: dRef('LapDeltaToSessionBestLap'),
+        optimal: dRef('LapDeltaToOptimalLap'),
+      };
+      // o _OK do iRacing cai por um instante logo depois de uma volta nova melhor: segura o último valor até 2 s
+      const dl = this.deltaLatch || (this.deltaLatch = {});
+      for (const k of Object.keys(deltas)) {
+        if (deltas[k] !== null) dl[k] = { v: deltas[k], at: sessionTime };
+        else if (dl[k] && sessionTime - dl[k].at < 2) deltas[k] = dl[k].v;
+        if (onPitRoad) deltas[k] = null;
+      }
       const irBest = num(t.LapBestLapTime, -1) > 0 ? num(t.LapBestLapTime, -1) : bestLap;
-      if (t.LapDeltaToBestLap !== undefined && t.LapDeltaToBestLap_OK !== false && irBest > 0 && !onPitRoad) {
-        deltaVal = num(t.LapDeltaToBestLap, 0); refTime = irBest;
-      } else if (t.LapDeltaToBestLap === undefined && own !== null) { deltaVal = own; refTime = this.refInUse.time; }
+      let deltaVal = deltas.best; const refTime = irBest;
+      if (t.LapDeltaToBestLap === undefined && own !== null) deltaVal = own; // reserva se o iRacing não mandar
       // travou (mesmo valor por mais de 1,5 s): esconde em vez de mostrar um número parado
       if (deltaVal !== null) {
         const ds = this.deltaStale;
@@ -537,6 +593,8 @@
       }
       const delta = {
         value: deltaVal,
+        byRef: { best: deltaVal, sessionBest: deltas.sessionBest, optimal: deltas.optimal },
+        refTimes: { best: irBest, sessionBest: sessionBest, optimal: sessionOptimal },
         sessionOptimal,
         sessionBest,
         predicted: deltaVal !== null && refTime > 0 ? refTime + deltaVal : -1,
@@ -846,6 +904,7 @@
   }
 
   const GAP_CP = 100;
+  const LAP_SETTLE_S = 2.5; // quanto o iRacing pode atrasar pra publicar o tempo da volta
   const INC_WARN_S = 5; // segundos que o aviso de incidente fica na tela
 
   // estimativa de iRating (fórmula usada pela comunidade); positions = posição na classe (1 = primeiro)

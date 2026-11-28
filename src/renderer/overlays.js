@@ -485,7 +485,9 @@
   const delta = {
     render(el, s, ctx) {
       const t = ctx.t; const o = ctx.opts; const d = s.delta || {};
-      const raw = d.value;
+      // referência escolhida: sua melhor volta (padrão), melhor da sessão ou sua volta otimizada
+      const ref = { refPB: 'best', refSB: 'sessionBest', refOpt: 'optimal' }[o.deltaRef] || 'best';
+      const raw = ref === 'best' ? d.value : (d.byRef ? d.byRef[ref] : null);
       const has = raw !== null && raw !== undefined && isFinite(raw);
       // sem volta de referência ainda: o delta inteiro some (no modo edição continua visível pra posicionar)
       if (!has && !ctx.edit) { el.innerHTML = ''; return; }
@@ -617,7 +619,7 @@
       el.innerHTML = `<div class="log">
         <div class="head" style="${cols}"><span>${t.laplog.lap}</span><span>${t.laplog.time}</span>${secHead}<span>${t.laplog.toBest}</span>${showTemp ? `<span>${t.laplog.temp}</span>` : ''}</div>
         ${rows.map((l) => {
-          const dlt = L.best > 0 ? l.time - L.best : null;
+          const dlt = L.best > 0 && l.time > 0 ? l.time - L.best : null;
           const isBest = dlt !== null && Math.abs(dlt) < 0.0005 && !l.invalid;
           const secs = showSec ? Array.from({ length: nSec }, (_, i) => {
             const v = (l.sectors || [])[i];

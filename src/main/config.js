@@ -17,7 +17,7 @@ const OVERLAYS = {
   session: { w: 270, h: 70, enabled: true, pos: { anchor: 'top-right' },
     options: { outOfCar: true, name: true, time: true, laps: true } },
   delta: { w: 300, h: 185, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: 250 },
-    options: { outOfCar: false, style: 'circle', sessionOptimal: true, sessionBest: true, predicted: true, personalBest: true } },
+    options: { deltaRef: 'refPB', outOfCar: false, style: 'circle', sessionOptimal: true, sessionBest: true, predicted: true, personalBest: true } },
   panel: { w: 460, h: 120, enabled: true, pos: { anchor: 'bottom-center', dy: -40 },
     options: { outOfCar: false, temps: true, bestLap: true, position: true, tires: true, tireNumbers: false, tireProfile: 'auto' } },
   pitlimiter: { w: 230, h: 46, enabled: true, pos: { anchor: 'bottom-center', dy: -170 }, options: { outOfCar: false, speed: true } },
