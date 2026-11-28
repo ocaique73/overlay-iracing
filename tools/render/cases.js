@@ -1,0 +1,73 @@
+// Desenha cada overlay com estados de verdade (gerados pelo mesmo StateBuilder do app) pra conferir o visual.
+(function () {
+  const SB = window.OverlayState.StateBuilder;
+  const N = 6; const PLAYER = 2; const L = 4000;
+  const names = ['Henrique Dias', 'Sam Turner', 'Player iRacing', 'Max Verhagen', 'Tom Becker', 'Diego Ramos'];
+  const session = (type) => ({
+    WeekendInfo: { TrackLength: '4.0 km', WeekendOptions: { IncidentLimit: '17' }, TrackPitSpeedLimit: '60.00 kph' },
+    DriverInfo: { DriverCarIdx: PLAYER, Drivers: names.map((n, i) => ({ CarIdx: i, UserName: n, CarClassID: 1, CarClassShortName: 'GT3', CarClassColor: '0x33ceff', CarClassRelSpeed: 80, CarClassEstLapTime: 100, IRating: 2000 + i * 100, LicString: 'A 3.0', FlairID: [31, 223, 31, 77, 101, 71][i], CarScreenName: 'Porsche 911 GT3 R' })) },
+    SplitTimeInfo: { Sectors: [{ SectorStartPct: 0 }, { SectorStartPct: 0.33 }, { SectorStartPct: 0.66 }] },
+    SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: 'Qualify', ResultsPositions: [] }, { SessionNum: 1, SessionType: type, SessionTime: '1200.0000 sec', SessionLaps: 'unlimited', ResultsPositions: [] }] },
+  });
+  const tel = (o) => Object.assign({ SessionNum: 1, SessionState: 4, SessionFlags: 0x4, PlayerCarIdx: PLAYER, IsOnTrack: 1, PlayerTrackSurface: 3, CarLeftRight: 1,
+    CarIdxTrackSurface: Array(N).fill(3), CarIdxOnPitRoad: Array(N).fill(false), CarIdxPosition: Array(N).fill(0), CarIdxClassPosition: Array(N).fill(0),
+    CarIdxEstTime: Array(N).fill(0), LapCurrentLapTime: 10, LapLastLapTime: -1, LapCompleted: 0, SessionTimeRemain: 600, Lap: 3, Speed: 50, RPM: 6000, Gear: 4, FuelLevel: 40 }, o);
+
+  // dirige algumas voltas e devolve o estado no momento pedido
+  function drive({ type = 'Race', laps, invalid = [], stopAt, extra = () => ({}) }) {
+    const b = new SB(); const ses = session(type);
+    let T = 1000; let done = 0; let last = -1; let irBest = -1; let st = null;
+    for (let Lp = 0; Lp < laps.length; Lp++) {
+      const lt = laps[Lp]; const n = Math.round(lt * 30);
+      for (let k = 0; k < n; k++) {
+        const cur = k / 30; const pct = (cur / lt) % 1; T += 1 / 30;
+        if (k === 45 && Lp >= 1) { last = laps[Lp - 1]; if (irBest < 0 || last < irBest) irBest = last; }
+        const off = invalid.includes(Lp) && cur > 30 && cur < 31;
+        const others = [0.12, 0.08, null, -0.004, -0.05, -0.2].map((d, i) => (i === PLAYER ? pct : (pct + d + 1) % 1));
+        st = b.build(tel(Object.assign({ SessionTime: T, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done, LapBestLapTime: irBest,
+          LapDeltaToBestLap: irBest > 0 ? cur - pct * irBest : 0, LapDeltaToBestLap_OK: irBest > 0, PlayerTrackSurface: off ? 0 : 3,
+          CarIdxLapDistPct: others, CarIdxLap: others.map((p, i) => done + 1 + (i < 2 && p < pct ? 1 : 0)), CarIdxLapCompleted: others.map((p, i) => done + (i < 2 && p < pct ? 1 : 0)) }, extra(Lp, cur, T))), ses, { nowMs: T * 1000 });
+        if (stopAt && stopAt(Lp, cur)) return st;
+      }
+      done += 1;
+    }
+    return st;
+  }
+
+  const cases = [];
+  const add = (title, id, w, h, st, opts = {}) => cases.push({ title, id, w, h, st, opts });
+
+  const race = drive({ laps: [101, 100.6, 100.9], stopAt: (l, c) => l === 2 && c > 60 });
+  add('Delta (corrida, meio da volta)', 'delta', 300, 185, race);
+  add('Classificação (corrida, bandeiras)', 'standings', 380, 200, race);
+  add('Relative', 'relative', 360, 200, race);
+  add('Sessão', 'session', 260, 90, race);
+  const lapEnd = drive({ laps: [101, 100.6, 100.9], stopAt: (l, c) => l === 2 && c > 2 });
+  add('Setores: volta completa (formato só setor)', 'sectors', 230, 70, lapEnd, { secStyle: 'single' });
+  add('Setores: volta completa (completo)', 'sectors', 230, 100, lapEnd);
+  const qual = drive({ type: 'Qualify', laps: [99, 101, 100.6, 100.9], invalid: [0, 2], stopAt: (l, c) => l === 3 && c > 50 });
+  add('Lap log (quali: 1 e 3 inválidas)', 'laplog', 340, 160, qual);
+  add('Delta (quali)', 'delta', 300, 185, qual);
+  const pen = (stage) => drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l, c) => (l === 1 ? { SessionFlags: 0x10000, OnPitRoad: stage !== 'go' && c > 10 && (stage !== 'notServed' || c < 15) } : {}) });
+  add('Punição: na pista', 'flags', 270, 280, pen('go'));
+  add('Punição: no pit lane', 'flags', 270, 280, pen('pit'));
+  add('Punição: saiu sem cumprir', 'flags', 270, 280, pen('notServed'));
+  const ended = drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l) => (l === 1 ? { SessionState: 5, SessionTimeRemain: 170 } : {}) });
+  add('Sessão depois do fim (deve ficar 0:00)', 'session', 260, 90, ended);
+  add('Radar', 'radar', 180, 200, race);
+
+  const errors = [];
+  for (const c of cases) {
+    const wrap = document.createElement('div'); wrap.className = 'case';
+    wrap.innerHTML = `<b>${c.title}</b>`;
+    const box = document.createElement('div'); box.className = 'box'; box.style.width = c.w + 'px'; box.style.height = c.h + 'px';
+    document.body.dataset.overlay = c.id;
+    const el = document.createElement('div'); box.appendChild(el); wrap.appendChild(box); document.body.appendChild(wrap);
+    try {
+      window.Overlays[c.id].render(el, c.st, { t: I18N.get('pt'), opts: c.opts, w: c.w, h: c.h, edit: false, now: Date.now() });
+      if (!el.innerHTML.trim()) { el.innerHTML = '<div style="color:#ffb3b3;font:700 12px sans-serif;padding:6px">(vazio)</div>'; }
+    } catch (e) { errors.push(c.title + ': ' + e.message); el.textContent = 'ERRO: ' + e.message; }
+  }
+  window.__renderErrors = errors;
+  window.__summary = cases.map((c) => `${c.title}: ${c.id === 'delta' ? (c.st.delta.value === null ? 'sem delta' : c.st.delta.value.toFixed(3)) : ''}`);
+})();

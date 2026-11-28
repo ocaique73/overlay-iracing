@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <base href="../../src/renderer/">
+  <link rel="stylesheet" href="overlay.css">
+  <style>
+    body { background: #4a5568; margin: 0; padding: 10px; font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; width: 1500px; }
+    .case { display: flex; flex-direction: column; gap: 4px; }
+    .case > b { color: #fff; font-size: 12px; background: #111; padding: 2px 6px; }
+    .box { position: relative; overflow: hidden; outline: 1px dashed rgba(255,255,255,.35); }
+    .box > div { position: absolute; inset: 0; }
+  </style>
+</head>
+<body>
+  <script src="i18n.js"></script>
+  <script src="common.js"></script>
+  <script src="flair.js"></script>
+  <script src="overlays.js"></script>
+  <script src="../shared/state.js"></script>
+  <script src="../../tools/render/cases.js"></script>
+</body>
+</html>
