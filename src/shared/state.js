@@ -126,7 +126,7 @@
       this.prevPct = -1;
       this.warn = { offAt: -99, incPrev: null, incAt: -99, incDelta: 0 };
       this.incEvents = [];
-      this.pen = { last: null, reason: null, pitOverAt: -99, offTrackAt: -99, raceStartAt: -99, prevState: -1 };
+      this.pen = { last: null, reason: null, pitOverAt: -99, offTrackAt: -99, raceStartAt: -99, prevState: -1, stage: null, wasInPit: false, leftPitAt: null, servedAt: -99 };
     }
 
     build(raw, sessionYaml, extra = {}) {
@@ -531,6 +531,17 @@
         pen.reason = reason;
       }
       if (!penalty) pen.reason = null;
+      // bandeira preta no iRacing = parar no box (stop-and-go ou parar e esperar). O SDK não diz qual,
+      // então o aviso acompanha o que você está fazendo: indo pro box, no pit lane, parado no box,
+      // saiu sem cumprir, ou cumprida.
+      const onPitNow = !!t.OnPitRoad; const inStall = !!t.PlayerCarInPitStall;
+      if (penalty === 'black') {
+        if (onPitNow) { pen.wasInPit = true; pen.leftPitAt = null; } else if (pen.wasInPit && pen.leftPitAt === null) pen.leftPitAt = sessionTime;
+        pen.stage = inStall ? 'inStall' : onPitNow ? 'pitRoad' : (pen.wasInPit && sessionTime - pen.leftPitAt > 2 ? 'notServed' : 'go');
+      } else {
+        if (pen.last === 'black' && pen.wasInPit) pen.servedAt = sessionTime;
+        pen.wasInPit = false; pen.leftPitAt = null; pen.stage = null;
+      }
       pen.last = penalty;
 
       const primaryOrder = ['checkered', 'red', 'white', 'yellowWaving', 'cautionWaving', 'caution', 'yellow', 'debris', 'blue', 'green'];
@@ -765,7 +776,7 @@
         relative,
         radar,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
-        flags: { list: flagList, primary, penalty, reason: this.pen.reason },
+        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5 },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         warning,
         incWarning: this.incWarn,

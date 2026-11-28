@@ -89,5 +89,13 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   const st = b.build(tel({ SessionTime: 1500, SessionFlags: 0x20, CarIdxLapDistPct: pct, CarIdxLap: lap, CarIdxLapCompleted: lap.map((x) => x - 1) }), session('Race'), { nowMs: 0 });
   check('bandeira azul real aparece', st.flags.list.includes('blue'));
 }
+// 7) punição: indo pro box, no pit lane, parado, saiu sem cumprir, cumprida
+{
+  const b = new StateBuilder(); const seq = [];
+  const step = (k, flag, onPit, stall) => { const st = b.build(tel({ SessionTime: 3000 + k, SessionFlags: flag, OnPitRoad: onPit, PlayerCarInPitStall: stall, CarIdxLapDistPct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], CarIdxLap: Array(N).fill(4), CarIdxLapCompleted: Array(N).fill(3) }), session('Race'), { nowMs: k * 1000 }); seq.push(st.flags.served ? 'cumprida' : (st.flags.stage || '-')); };
+  step(0, 0x10000, false, false); step(1, 0x10000, true, false); step(2, 0x10000, false, false); step(5, 0x10000, false, false);
+  step(6, 0x10000, true, false); step(7, 0x10000, true, true); step(8, 0x4, true, false); step(14, 0x4, false, false);
+  check('passos da punição', seq.join(' ') === 'go pitRoad go notServed pitRoad inStall cumprida -', seq.join(' '));
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

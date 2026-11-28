@@ -357,7 +357,11 @@
       const card = (k, tx, why, pen) => (side ? flagCardSide(k, tx, why, ctx.opts.flagSide, pen) : flagCard(k, tx, why));
       if (primary && t.flag[primary]) parts.push(card(primary, t.flag[primary]));
       if (penalty === 'repair') reason = null; // carro danificado não precisa de motivo
-      if (penalty && t.penalty[penalty]) parts.push(card(penalty, t.penalty[penalty], reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null, true));
+      let penTx = penalty && t.penalty[penalty];
+      // bandeira preta: o texto da faixa diz o que fazer agora (indo pro box / no pit lane / parado / saiu sem cumprir)
+      if (penalty === 'black' && t.penStage) { const st = f.stage || 'go'; penTx = [penTx[0], t.penStage[st] || penTx[1]]; }
+      if (penTx) parts.push(card(penalty, penTx, reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null, true));
+      else if (f.served && t.served) parts.push(card('green', t.served));
       // aviso de saída de pista / incidente embaixo das bandeiras
       let w = s.warning;
       if (!w && ctx.edit && s.sample) w = { kind: 'lapInvalid', inc: 0 };

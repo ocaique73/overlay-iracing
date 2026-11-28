@@ -12,7 +12,7 @@ const OVERLAYS = {
     options: { outOfCar: false, flag: true, license: true, brand: true } },
   radar: { w: 180, h: 200, enabled: true, pos: { cx: 0.5, cy: 0.25 },
     options: { outOfCar: false, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
-  flags: { w: 270, h: 196, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -250 }, options: { outOfCar: false, flagStyle: 'band', flagSide: 'left', warnings: true, incWarnings: true } },
+  flags: { w: 270, h: 280, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -250 }, options: { outOfCar: false, flagStyle: 'band', flagSide: 'left', warnings: true, incWarnings: true } },
   incidents: { w: 210, h: 160, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -430 }, options: { outOfCar: true, limit: true } },
   session: { w: 270, h: 70, enabled: true, pos: { anchor: 'top-right' },
     options: { outOfCar: true, name: true, time: true, laps: true } },
@@ -41,6 +41,7 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
     // setores ganhou o formato completo (tempos + barra): abre espaço pra ele, mantendo o centro
     if (migInc && id === 'incidents' && cur.options) cur.options.outOfCar = true;
     // incidentes ganharam o resumo embaixo: abre espaço (o número continua no mesmo lugar, em cima à esquerda)
+    if (id === 'flags' && cur.h && cur.h < 280) cur.h = 280; // texto da punição agora aparece inteiro
     if (migInc3 && id === 'incidents' && (!cur.w || cur.w <= 120) && (!cur.h || cur.h <= 80)) { cur.w = 210; cur.h = 160; }
     if (migSec && id === 'sectors' && cur.w && cur.w <= 150 && cur.h && cur.h <= 58) {
       if (typeof cur.x === 'number') cur.x -= (230 - cur.w) / 2 * (cur.scale || 1);
