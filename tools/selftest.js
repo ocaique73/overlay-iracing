@@ -126,5 +126,25 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   check('delta: sem volta válida não aparece, depois bate com a volta', log.join(' ') === 'nada nada -0.10 -0.40', log.join(' '));
   check('classificação mostra sua melhor volta válida', Math.abs(me.best - 100.9) < 0.01, String(me.best));
 }
+// 10) setores na corrida: mesmo com saída de pista em toda volta, a diferença por setor aparece
+{
+  const b = new StateBuilder(); const ses = session('Race'); ses.SplitTimeInfo = { Sectors: [{ SectorStartPct: 0 }, { SectorStartPct: 0.33 }, { SectorStartPct: 0.66 }] };
+  const laps = [100, 101, 100.6]; let T = 8000; let done = 0; let last = -1; let splits = []; let st;
+  for (let L = 0; L < laps.length; L++) {
+    const lt = laps[L]; const n = Math.round(lt * 60);
+    for (let k = 0; k < n; k++) {
+      const cur = k / 60; const pct = (cur / lt) % 1; T += 1 / 60;
+      if (k === 90 && L >= 1) last = laps[L - 1];
+      const off = cur > 50 && cur < 51;
+      st = b.build(tel({ SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done,
+        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [9, 9, L + 1, 9, 9, 9], CarIdxLapCompleted: [8, 8, done, 8, 8, 8], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
+      const x = st.sectors.latest; if (L === 2 && x && x.split !== null && x.split !== undefined) splits.push(x.k + ':' + x.split.toFixed(2));
+    }
+    done += 1;
+  }
+  const u = [...new Set(splits)];
+  check('diferença por setor funciona na corrida', u.length >= 2 && u.some((z) => z.startsWith('1:')), u.join(' '));
+  check('volta da corrida com saída de pista não fica inválida', st.laps.list.every((l) => !l.invalid), st.laps.list.map((l) => l.lap + (l.invalid ? '*' : '')).join(','));
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

@@ -573,7 +573,7 @@
         }
         this.pendingLap = {
           lap: playerLapsDone, at: sessionTime, trackTemp, reset: false, hadPit: this.lapHadPit,
-          invalid: this.lapOffTrack || incidents > this.lapIncidentStart,
+          invalid: !isRace && (this.lapOffTrack || incidents > this.lapIncidentStart), // na corrida o iRacing não invalida volta
         };
         this.lapHadPit = onPitRoad;
         // consumo da volta (só voltas limpas, sem pit nem reabastecimento)
