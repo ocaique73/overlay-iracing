@@ -191,8 +191,9 @@
         else if (!(lastT > 0) && off && off.last > 0) lastT = off.last;
         // melhor volta: vale a oficial; sem ela, a da telemetria
         let bestT = off && off.best > 0 ? off.best : num(bestLaps[idx], -1);
-        // a sua melhor volta é a mesma que o delta usa (LapBestLapTime), pra classificação, log e delta baterem
-        if (isMe && myBest > 0) bestT = myBest;
+        // a sua melhor volta: a oficial; enquanto ela não sai, a sua melhor volta VÁLIDA (a mesma do delta).
+        // O LapBestLapTime do iRacing conta até volta inválida — por isso o delta aparecia sem tempo na classificação.
+        if (isMe && !(off && off.best > 0)) bestT = this.ref ? this.ref.time : (isRace ? num(bestLaps[idx], -1) : -1);
         const car = this.trackCar(idx, num(lapPct[idx], -1), num(lapsDone[idx], -1), sessionTime,
           sectors, !!onPit[idx], lastT, nowMs);
         drivers.push({
@@ -607,7 +608,7 @@
           if (!stale) {
             const timed = lastNow > 0;
             this.laps.push({ lap: p.lap, time: timed ? lastNow : -1, trackTemp: p.trackTemp, invalid: p.invalid || !timed, sectors: null, at: p.at });
-            if (timed) this.adoptReference(lastNow, p.invalid, sessionTime);
+            if (timed) this.adoptReference(lastNow, p.invalid && !isRace, sessionTime); // na corrida toda volta vale
             if (this.laps.length > 60) this.laps.shift();
           }
         }
@@ -636,8 +637,9 @@
       if (this.store && player) {
         pbKey = `${player.carPath}|${weekend.TrackID || weekend.TrackName || ''}`;
         personalBest = num(this.store.getPB(pbKey), -1);
-        if (bestLap > 0 && (personalBest <= 0 || bestLap < personalBest)) {
-          this.store.setPB(pbKey, bestLap); personalBest = bestLap;
+        const validBest = this.ref ? this.ref.time : -1; // recorde só com volta válida
+        if (validBest > 0 && (personalBest <= 0 || validBest < personalBest)) {
+          this.store.setPB(pbKey, validBest); personalBest = validBest;
         }
       }
       // Delta direto do iRacing, como o Marble Trace. Três referências (escolhe no overlay):
@@ -655,9 +657,12 @@
         else if (dl[k] && sessionTime - dl[k].at < 2) deltas[k] = dl[k].v;
         if (onPitRoad) deltas[k] = null;
       }
-      const irBest = num(t.LapBestLapTime, -1) > 0 ? num(t.LapBestLapTime, -1) : bestLap;
-      let deltaVal = deltas.best; const refTime = irBest;
-      if (t.LapDeltaToBestLap === undefined && own !== null) deltaVal = own; // reserva se o iRacing não mandar
+      // "Sua melhor volta": calculado aqui, contra a sua melhor volta VÁLIDA gravada nesta sessão
+      // (a mesma que aparece na classificação). O delta do iRacing usa a melhor volta mesmo inválida
+      // e zera depois de um erro; o nosso continua contando (se você rodou, mostra quanto perdeu).
+      const refBest = this.ref ? this.ref.time : -1;
+      let deltaVal = this.ref && !onPitRoad ? own : null;
+      const refTime = refBest;
       // travou (mesmo valor por mais de 1,5 s): esconde em vez de mostrar um número parado
       if (deltaVal !== null) {
         const ds = this.deltaStale;
@@ -667,7 +672,7 @@
       const delta = {
         value: deltaVal,
         byRef: { best: deltaVal, sessionBest: deltas.sessionBest, optimal: deltas.optimal },
-        refTimes: { best: irBest, sessionBest: sessionBest, optimal: sessionOptimal },
+        refTimes: { best: refBest, sessionBest: sessionBest, optimal: sessionOptimal },
         sessionOptimal,
         sessionBest,
         predicted: deltaVal !== null && refTime > 0 ? refTime + deltaVal : -1,
@@ -862,7 +867,7 @@
       if (sessionTime - (this.lastCurAt || 0) > 1) return null;
       // referência: a melhor volta válida; enquanto não tiver nenhuma válida, a melhor volta completa mesmo inválida
       // (antes, depois de uma volta inválida ou de uma rodada, o delta sumia)
-      const ref = this.ref || this.refAny;
+      const ref = this.ref;
       if (!ref || curTime < 0 || !this.trace || onPit) return null;
       this.refInUse = ref;
       return curTime - interpRef(ref.pts, pct, ref.time);

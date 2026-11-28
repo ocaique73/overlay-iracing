@@ -105,5 +105,26 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   step(0, 3, 300); step(1, 4, 1200); step(2, 4, 3); step(3, 4, 0); step(4, 4, -1); step(5, 5, 180); step(6, 6, 170);
   check('relógio não reinicia depois do fim', seen.join(' ') === '1200 1200 3 0 0 0 0', seen.join(' '));
 }
+// 9) delta no quali: sem volta válida não aparece; depois compara com a melhor VÁLIDA (a da classificação)
+{
+  const b = new StateBuilder(); const ses = session('Qualify'); ses.SessionInfo.Sessions[1].ResultsPositions = [];
+  const laps = [99.0, 101.0, 100.9, 100.5]; // volta 1 inválida (saiu da pista) e mais rápida
+  let T = 6000; let done = 0; let last = -1; const log = []; let st;
+  for (let L = 0; L < laps.length; L++) {
+    const lt = laps[L]; const n = Math.round(lt * 60);
+    for (let k = 0; k < n; k++) {
+      const cur = k / 60; const pct = (cur / lt) % 1; T += 1 / 60;
+      if (k === 90 && L >= 1) last = laps[L - 1];
+      const off = L === 0 && cur > 30 && cur < 31;
+      st = b.build(tel({ SessionNum: 1, SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done, LapBestLapTime: 99.0, LapDeltaToBestLap: 1.5, LapDeltaToBestLap_OK: true,
+        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, L + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
+      if (k === n - 3) log.push(st.delta.value === null ? 'nada' : st.delta.value.toFixed(2));
+    }
+    done += 1;
+  }
+  const me = st.classes[0].drivers.find((d) => d.isPlayer);
+  check('delta: sem volta válida não aparece, depois bate com a volta', log.join(' ') === 'nada nada -0.10 -0.40', log.join(' '));
+  check('classificação mostra sua melhor volta válida', Math.abs(me.best - 100.9) < 0.01, String(me.best));
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);
