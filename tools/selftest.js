@@ -105,26 +105,45 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   step(0, 3, 300); step(1, 4, 1200); step(2, 4, 3); step(3, 4, 0); step(4, 4, -1); step(5, 5, 180); step(6, 6, 170);
   check('relógio não reinicia depois do fim', seen.join(' ') === '1200 1200 3 0 0 0 0', seen.join(' '));
 }
-// 9) delta no quali: sem volta válida não aparece; depois compara com a melhor VÁLIDA (a da classificação)
-{
-  const b = new StateBuilder(); const ses = session('Qualify'); ses.SessionInfo.Sessions[1].ResultsPositions = [];
-  const laps = [99.0, 101.0, 100.9, 100.5]; // volta 1 inválida (saiu da pista) e mais rápida
-  let T = 6000; let done = 0; let last = -1; const log = []; let st;
+// 9) delta "sua melhor volta": simula o iRacing de verdade (LapBestLapTime conta volta inválida,
+//    o delta dele é contra essa volta, a classificação oficial só tem volta válida)
+function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest0 = -1, okDrop = [] }) {
+  const b = new StateBuilder(); const ses = session(type);
+  let T = 7000 + startLap * 200; let done = startLap; let last = -1; const out = []; let st;
+  let irBest = irBest0; let validBest = offBest; const res = () => (validBest > 0 ? [{ CarIdx: PLAYER, Position: 1, ClassPosition: 0, FastestTime: validBest, LastTime: last }] : []);
   for (let L = 0; L < laps.length; L++) {
-    const lt = laps[L]; const n = Math.round(lt * 60);
+    const lt = laps[L]; const n = Math.round(lt * 60); const bad = invalid.includes(L);
     for (let k = 0; k < n; k++) {
       const cur = k / 60; const pct = (cur / lt) % 1; T += 1 / 60;
-      if (k === 90 && L >= 1) last = laps[L - 1];
-      const off = L === 0 && cur > 30 && cur < 31;
-      st = b.build(tel({ SessionNum: 1, SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done, LapBestLapTime: 99.0, LapDeltaToBestLap: 1.5, LapDeltaToBestLap_OK: true,
-        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, L + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
-      if (k === n - 3) log.push(st.delta.value === null ? 'nada' : st.delta.value.toFixed(2));
+      if (k === 90 && L >= 1) {
+        last = laps[L - 1];
+        if (irBest < 0 || last < irBest) irBest = last; // iRacing: melhor volta mesmo inválida (na corrida e no treino)
+        if (!invalid.includes(L - 1) && (validBest < 0 || last < validBest)) validBest = last;
+      }
+      ses.SessionInfo.Sessions[1].ResultsPositions = res();
+      const off = bad && cur > 30 && cur < 31;
+      const irDelta = irBest > 0 ? cur - pct * irBest : 0;
+      const ok = irBest > 0 && !okDrop.some(([a, z]) => L === a[0] && cur > a[1] && cur < z);
+      st = b.build(tel({ SessionNum: 1, SessionTime: T, PlayerTrackSurface: off ? 0 : 3, LapCurrentLapTime: cur, LapLastLapTime: last, LapCompleted: done, LapBestLapTime: irBest, LapDeltaToBestLap: irDelta, LapDeltaToBestLap_OK: ok,
+        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, done + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0], CarIdxTrackSurface: [3, 3, off ? 0 : 3, 3, 3, 3] }), ses, { nowMs: T * 1000 });
+      if (k === n - 3) out.push(st.delta.value === null ? 'nada' : st.delta.value.toFixed(2));
+      if (k === Math.round(n / 2) && L === laps.length - 1) out.push('meio:' + (st.delta.value === null ? 'nada' : 'ok'));
     }
     done += 1;
   }
-  const me = st.classes[0].drivers.find((d) => d.isPlayer);
-  check('delta: sem volta válida não aparece, depois bate com a volta', log.join(' ') === 'nada nada -0.10 -0.40', log.join(' '));
-  check('classificação mostra sua melhor volta válida', Math.abs(me.best - 100.9) < 0.01, String(me.best));
+  return out.join(' ');
+}
+{
+  let r = deltaRun({ type: 'Qualify', laps: [99.0, 101.0, 100.9, 100.5], invalid: [0] });
+  check('quali: sem volta válida não aparece; depois bate com a classificação', r === 'nada nada -0.10 meio:ok -0.40', r);
+  r = deltaRun({ type: 'Qualify', laps: [100.5], startLap: 4, offBest: 100.9, irBest0: 99.0 });
+  check('app aberto no meio do quali (melhor do iRacing inválida): aparece certo', r === 'meio:ok -0.40', r);
+  r = deltaRun({ type: 'Race', laps: [100.5], startLap: 4, offBest: 100.9, irBest0: 100.9 });
+  check('app aberto no meio da corrida: aparece na hora', r === 'meio:ok -0.40', r);
+  r = deltaRun({ type: 'Race', laps: [102, 101, 101.5, 100.8], invalid: [1] });
+  check('corrida: toda volta vale, delta igual ao do iRacing', r === 'nada -1.00 0.50 meio:ok -0.20', r);
+  r = deltaRun({ type: 'Practice', laps: [101, 100.6, 100.9] });
+  check('treino limpo', r === 'nada -0.40 meio:ok 0.30', r);
 }
 // 10) setores na corrida: mesmo com saída de pista em toda volta, a diferença por setor aparece
 {

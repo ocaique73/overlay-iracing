@@ -34,6 +34,9 @@ jobs:
           fi
       - if: steps.check.outputs.exists == 'false'
         run: npm ci
+      - name: Testes (se algum falhar, a versão não é publicada)
+        if: steps.check.outputs.exists == 'false'
+        run: npm test
       - if: steps.check.outputs.exists == 'false'
         run: npm run dist
       - name: Publica o release

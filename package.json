@@ -1,10 +1,11 @@
 {
   "name": "overlay-iracing",
-  "version": "0.8.14",
+  "version": "0.8.15",
   "description": "Overlays para iRacing em português, inglês e espanhol",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node tools/selftest.js",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "release": "electron-builder --win nsis --x64 --publish always"
   },

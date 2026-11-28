@@ -661,11 +661,24 @@
         else if (dl[k] && sessionTime - dl[k].at < 2) deltas[k] = dl[k].v;
         if (onPitRoad) deltas[k] = null;
       }
-      // "Sua melhor volta": calculado aqui, contra a sua melhor volta VÁLIDA gravada nesta sessão
-      // (a mesma que aparece na classificação). O delta do iRacing usa a melhor volta mesmo inválida
-      // e zera depois de um erro; o nosso continua contando (se você rodou, mostra quanto perdeu).
-      const refBest = this.ref ? this.ref.time : -1;
-      let deltaVal = this.ref && !onPitRoad ? own : null;
+      // "Sua melhor volta" = a mesma volta que aparece na classificação (só volta VÁLIDA no treino/quali).
+      // 1) se a melhor volta do iRacing é essa mesma volta: usa o delta do iRacing (o mais confiável, já
+      //    funciona logo depois de abrir/atualizar o app);
+      // 2) se a melhor do iRacing é uma volta inválida (mais rápida): usa o nosso delta, gravado contra a
+      //    sua melhor volta válida; enquanto não tem a nossa gravação, corrige o do iRacing pela diferença.
+      const offMe = official[playerIdx];
+      const irBestT = num(t.LapBestLapTime, -1);
+      let refBest = offMe && offMe.best > 0 ? offMe.best : (this.ref ? this.ref.time : -1);
+      if (refBest <= 0 && isRace && irBestT > 0) refBest = irBestT; // na corrida toda volta vale
+      if (this.ref && refBest > 0 && this.ref.time < refBest - 0.002) refBest = this.ref.time; // volta nova ainda não oficial
+      const irOk = deltas.best !== null;
+      let deltaVal = null; let deltaSrc = null;
+      if (!onPitRoad && refBest > 0) {
+        if (irOk && irBestT > 0 && Math.abs(irBestT - refBest) < 0.002) { deltaVal = deltas.best; deltaSrc = 'iracing'; }
+        else if (own !== null && this.ref && Math.abs(this.ref.time - refBest) < 0.002) { deltaVal = own; deltaSrc = 'own'; }
+        else if (irOk && irBestT > 0 && player && player.pct >= 0) { deltaVal = deltas.best + (irBestT - refBest) * player.pct; deltaSrc = 'ajustado'; }
+        else if (own !== null && this.ref) { deltaVal = own; deltaSrc = 'own'; }
+      }
       const refTime = refBest;
       // travou (mesmo valor por mais de 1,5 s): esconde em vez de mostrar um número parado
       if (deltaVal !== null) {
@@ -675,6 +688,7 @@
       }
       const delta = {
         value: deltaVal,
+        source: deltaSrc,
         byRef: { best: deltaVal, sessionBest: deltas.sessionBest, optimal: deltas.optimal },
         refTimes: { best: refBest, sessionBest: sessionBest, optimal: sessionOptimal },
         sessionOptimal,
