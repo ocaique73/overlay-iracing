@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('panelAPI', {
   setDemo: (v) => ipcRenderer.send('panel:set-demo', v),
   setMargin: (v) => ipcRenderer.send('panel:set-margin', v),
   setOnlyInCar: (v) => ipcRenderer.send('panel:set-only-in-car', v),
+  setDebugLog: (v) => ipcRenderer.send('panel:set-debug-log', v),
+  openLogs: () => ipcRenderer.send('panel:open-logs'),
   anchor: (id, anchor) => ipcRenderer.send('overlay:anchor', { id, anchor }),
   nudge: (id, dx, dy) => ipcRenderer.send('overlay:nudge', { id, dx, dy }),
   openLogos: () => ipcRenderer.send('panel:open-logos'),

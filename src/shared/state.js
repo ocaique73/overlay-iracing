@@ -14,6 +14,7 @@
   };
   const ENGINE_PIT_LIMITER = 0x10;
   const RADAR_RANGE_M = 20;
+  const RADAR_CLEAR_M = 6.0; // carro (~4,6 m) + folga
 
   function num(v, d = 0) { return (typeof v === 'number' && isFinite(v)) ? v : d; }
   function arr(v) { return Array.isArray(v) ? v : []; }
@@ -198,6 +199,7 @@
           idx,
           name: d.UserName || '',
           abbrev: d.AbbrevName || '',
+          flair: num(d.FlairID, 0),
           number: d.CarNumber || '',
           classId: num(d.CarClassID, 0),
           className: d.CarClassShortName || (d.CarClassID ? `Classe ${d.CarClassID}` : ''),
@@ -235,12 +237,52 @@
       // na pista ou fora dela (0/3), fora do pit = correndo, ordenado pela distância percorrida (volta atual + fração).
       // No box/garagem/pit lane a distância não diz nada da posição (o iRacing projeta o pit na pista):
       // esses ficam na posição oficial. Rebocado: congela a distância de onde o guincho pegou.
+      // largada: antes da bandeira verde a ordem é o grid (resultado do quali), não a posição na pista
+      const grid = {};
+      const qres = ((s.QualifyResultsInfo || {}).Results) || arr((sessions.find((x) => /qual/i.test(String(x.SessionType || ''))) || {}).ResultsPositions);
+      for (const r of arr(qres)) grid[num(r.CarIdx, -1)] = { pos: num(r.Position, -1) + 1, cls: num(r.ClassPosition, -1) + 1 };
+
+      // distância percorrida confiável (volta + fração):
+      // 1) na largada o grid fica dos dois lados da linha e o contador de voltas do iRacing fica uma volta
+      //    "adiantado" pra uns carros (por isso aparecia gente de trás na sua frente e bandeira azul falsa).
+      //    Nos primeiros segundos depois da verde, cada carro é colocado a menos de meia volta do pole.
+      // 2) depois disso, a distância de cada carro só anda de forma contínua: quando a fração vira na linha
+      //    um quadro antes (ou depois) do contador de voltas, o salto de 1 volta é descartado.
+      const ssStart = num(t.SessionState, 0);
+      const pf = this.progFix || (this.progFix = { off: {}, prev: {}, greenAt: null, sawGrid: false });
+      if (!isRace || ssStart < 4) { pf.off = {}; pf.prev = {}; pf.greenAt = null; pf.sawGrid = isRace && ssStart > 0 && ssStart < 4; }
+      else if (pf.greenAt === null && pf.sawGrid) pf.greenAt = sessionTime; // só quando a largada foi vista (não ao conectar no meio)
+      const firstLap = Math.max(0, ...drivers.map((d) => d.lapsDone)) <= 2;
+      const startWin = isRace && ssStart === 4 && pf.greenAt !== null && sessionTime - pf.greenAt < 12 && firstLap;
+      let anchor = null;
+      if (startWin) {
+        const inW = drivers.filter((d) => d.surface !== -1 && d.pct >= 0 && !d.onPit);
+        const gpos = (d) => (grid[d.idx] && grid[d.idx].pos > 0 ? grid[d.idx].pos : 900 + (d.pos || 99));
+        anchor = inW.sort((a, b) => gpos(a) - gpos(b))[0] || null;
+      }
+      for (const d of drivers) {
+        const inW = d.surface !== -1 && d.pct >= 0;
+        if (!inW) { delete pf.prev[d.idx]; d.prog = null; continue; }
+        const raw = d.lap + d.pct;
+        let off = pf.off[d.idx] || 0;
+        if (anchor) {
+          let rel = d.pct - anchor.pct; if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
+          off = Math.round((anchor.lap + anchor.pct + rel) - raw);
+        } else if (pf.prev[d.idx] !== undefined) {
+          const jump = raw + off - pf.prev[d.idx];
+          if (Math.abs(jump) > 0.5) off -= Math.round(jump);
+        }
+        pf.off[d.idx] = off;
+        d.prog = raw + off;
+        pf.prev[d.idx] = d.prog;
+      }
+
       const tow = this.tow || (this.tow = {});
       for (const d of drivers) {
         const prev = tow[d.idx] || {};
         const inWorld = d.surface !== -1 && d.pct >= 0;
         const racingNow = !d.onPit && (d.surface === 0 || d.surface === 3) && d.pct >= 0;
-        const live = inWorld ? d.lap + d.pct : null;
+        const live = inWorld ? d.prog : null;
         let towed = prev.towed;
         if (!inWorld && prev.racing && !d.onPit) towed = towed || { prog: prev.prog };
         if (inWorld) towed = null;
@@ -271,10 +313,6 @@
       } else if (!isRace || ssNow < 5) this.finish = null;
       this.prevLapsDone = Object.fromEntries(drivers.map((d) => [d.idx, d.lapsDone]));
 
-      // largada: antes da bandeira verde a ordem é o grid (resultado do quali), não a posição na pista
-      const grid = {};
-      const qres = ((s.QualifyResultsInfo || {}).Results) || arr((sessions.find((x) => /qual/i.test(String(x.SessionType || ''))) || {}).ResultsPositions);
-      for (const r of arr(qres)) grid[num(r.CarIdx, -1)] = { pos: num(r.Position, -1) + 1, cls: num(r.ClassPosition, -1) + 1 };
 
       const byIdx = {};
       for (const d of drivers) byIdx[d.idx] = d;
@@ -391,7 +429,7 @@
           if (d.pct < 0 || !d.inWorld) continue;
           let rel = d.pct - player.pct;
           if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
-          const lapDiff = (d.lap + d.pct) - (player.lap + player.pct);
+          const lapDiff = (d.prog !== null && player.prog !== null) ? d.prog - player.prog : (d.lap + d.pct) - (player.lap + player.pct);
           let lapState = 0;
           if (isRace && !d.isPlayer) {
             if (lapDiff > 0.5) lapState = 1; // vai te dar volta / está à frente em voltas
@@ -405,7 +443,7 @@
           }
           relative.push({
             idx: d.idx, name: d.name, number: d.number, classColor: d.classColor, carName: d.carName,
-            licClass: d.licClass, licSr: d.licSr, pos: d.displayPos, onPit: d.onPit,
+            licClass: d.licClass, licSr: d.licSr, pos: d.displayPos, onPit: d.onPit, flair: d.flair,
             isPlayer: d.isPlayer, gap: gapS, rel, lapState,
           });
         }
@@ -432,6 +470,16 @@
           if (Math.abs(m) < 6 && (nearestSide === null || Math.abs(m) < Math.abs(nearestSide))) nearestSide = m;
         }
         if (nearestSide !== null) radar.sideOffset = nearestSide;
+        // o spotter do iRacing demora pra "limpar" depois que o carro já passou. Se não tem nenhum carro
+        // a menos de um carro de distância (pra frente ou pra trás), o lado já está livre.
+        let closest = null;
+        for (const d of drivers) {
+          if (d.isPlayer || d.pct < 0 || d.onPit || !d.inWorld) continue;
+          let rel = d.pct - player.pct; if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
+          const m = Math.abs(rel * trackLen);
+          if (closest === null || m < closest) closest = m;
+        }
+        if ((radar.left || radar.right) && trackLen > 0 && (closest === null || closest > RADAR_CLEAR_M)) { radar.left = 0; radar.right = 0; }
       }
       radar.near = !!(radar.left || radar.right || radar.ahead !== null || radar.behind !== null);
       radar.qualify = /qual/i.test(sessionType);
@@ -441,6 +489,20 @@
       const flagList = [];
       for (const k of ['checkered', 'white', 'red', 'black', 'disqualify', 'repair', 'furled', 'yellowWaving', 'yellow', 'caution', 'cautionWaving', 'debris', 'blue', 'green']) {
         if (sf & FLAG[k]) flagList.push(k);
+      }
+      // bandeira azul: o iRacing às vezes manda na largada (contador de voltas bagunçado no grid).
+      // Só mostra se tiver mesmo um carro logo atrás vindo te dar volta (ou de classe mais rápida).
+      if (flagList.includes('blue') && isRace && player && player.prog !== null) {
+        const early = this.progFix && this.progFix.greenAt !== null && sessionTime - this.progFix.greenAt < 45;
+        const real = drivers.some((d) => {
+          if (d.isPlayer || d.prog === null || d.onPit) return false;
+          let rel = d.pct - player.pct; if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
+          if (rel > 0 || rel < -0.08) return false;
+          const lapping = d.prog - player.prog > 0.5;
+          const fasterClass = !early && d.classId !== player.classId && d.classSpeed > player.classSpeed;
+          return lapping || fasterClass;
+        });
+        if (!real) flagList.splice(flagList.indexOf('blue'), 1);
       }
       let penalty = null;
       if (sf & FLAG.disqualify) penalty = 'disqualify';
@@ -702,6 +764,7 @@
         classes,
         relative,
         radar,
+        raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         flags: { list: flagList, primary, penalty, reason: this.pen.reason },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         warning,
@@ -731,11 +794,11 @@
       const last = this.incEvents[this.incEvents.length - 1];
       this.incWarn = last && now - last.at < INC_WARN_S
         ? { kind: { 1: 'offTrack', 2: 'lostControl', 4: 'contact' }[last.points] || 'incident', inc: last.points } : null;
-      // volta inválida (treino/quali): fica até cruzar a linha
-      if (lapInvalid && t.IsOnTrack) return { kind: 'lapInvalid', inc: 0, sticky: true };
+      // volta inválida (treino/quali): aparece por 5 s quando a volta deixa de valer e some
+      if (!lapInvalid) w.invAt = null;
+      else if (w.invAt === null || w.invAt === undefined) w.invAt = now;
+      if (lapInvalid && t.IsOnTrack && now - w.invAt < LAP_INVALID_S) return { kind: 'lapInvalid', inc: 0 };
       if (off || now - w.offAt < 2) return { kind: 'offTrackNow', inc: 0 };
-      // treino/quali: a volta não vale mais — fica avisando até cruzar a linha
-      if (lapInvalid && t.IsOnTrack) return { kind: 'lapInvalid', inc: 0, sticky: true };
       return null;
     }
 
@@ -904,7 +967,8 @@
   }
 
   const GAP_CP = 100;
-  const LAP_SETTLE_S = 2.5; // quanto o iRacing pode atrasar pra publicar o tempo da volta
+  const LAP_SETTLE_S = 2.5;
+  const LAP_INVALID_S = 5; // quanto tempo o aviso de volta inválida fica na tela
   const INC_WARN_S = 5; // segundos que o aviso de incidente fica na tela
 
   // estimativa de iRating (fórmula usada pela comunidade); positions = posição na classe (1 = primeiro)
@@ -930,7 +994,7 @@
       irating: d.irating, licClass: d.licClass, licSr: d.licSr, pos: d.displayPos,
       best: d.best, last: d.last, lastLapAt: d.lastLapAt,
       sectorsLast: d.sectorsLast.slice(), sectorsBest: d.sectorsBest.slice(),
-      onPit: d.onPit, isPlayer: d.isPlayer, lapsDone: d.lapsDone,
+      onPit: d.onPit, isPlayer: d.isPlayer, lapsDone: d.lapsDone, flair: d.flair, finished: !!d.finished,
       tire: d.tire, tireName: d.tireName, p2p: d.p2p, fastRepairs: d.fastRepairs,
       gap: d.gap === undefined ? null : d.gap, gapLaps: d.gapLaps || 0, irDelta: d.irDelta === undefined ? null : d.irDelta,
     };

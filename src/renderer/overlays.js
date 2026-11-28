@@ -60,6 +60,8 @@
     animated: true,
     rows: (ctx) => Math.max(1, Math.floor((ctx.h - 22) / 25)),
     render(el, s, ctx) {
+      // corrida acabou: some e deixa o resultado oficial do iRacing aparecer
+      if (ctx.opts.hideAfterFinish !== false && s.raceFinished && !ctx.edit) { el.innerHTML = ''; return; }
       const o = ctx.opts;
       const nSec = s.sectorsCount || 3;
       const cols = ['28px', '3px', 'minmax(90px,1fr)'];
@@ -105,7 +107,7 @@
           return `<div class="st-row${d.isPlayer ? ' me' : ''}${sep}" style="${grid}">
             <span class="pos">${d.pos}</span>
             <span class="stripe" style="background:${cls.color}"></span>
-            <div class="name"><span class="n">${esc(shortName(d.name, 20))}</span>${d.onPit ? '<span class="pit">PIT</span>' : ''}</div>
+            <div class="name">${o.flag !== false ? flagImg(d.flair) : ''}<span class="n">${esc(shortName(d.name, 20))}</span>${d.onPit ? '<span class="pit">PIT</span>' : ''}</div>
             ${o.brand !== false ? `<div>${brandBadge(d.carName)}</div>` : ''}
             ${o.license ? `<div>${licBadge(d.licClass, d.licSr)}</div>` : ''}
             ${o.irating ? `<div><span class="ir">${d.irating ? (d.irating / 1000).toFixed(1) + 'k' : '-'}</span></div>` : ''}
@@ -122,6 +124,12 @@
       }).join('')}</div>`;
     },
   };
+
+  // bandeira do país do piloto (a que ele escolheu no perfil do iRacing)
+  function flagImg(flair) {
+    const code = root.Flair ? root.Flair.flagCode(flair) : null;
+    return code ? `<img class="flag-c" src="flags/${code}.svg" alt="">` : '<span class="flag-c none"></span>';
+  }
 
   // ======================= RELATIVE =======================
   // no máximo 3 carros acima e 3 abaixo de você (7 linhas)
@@ -145,7 +153,7 @@
         const cls = [r.isPlayer ? 'me' : '', r.lapState > 0 ? 'ahead-lap' : '', r.lapState < 0 ? 'behind-lap' : '', r.onPit ? 'pit' : ''].join(' ');
         return `<div class="rel-row ${cls}" style="${cols}">
           <span class="pos">${r.pos || '-'}</span>
-          <div class="name"><span class="n">${esc(shortName(r.name, 22))}</span></div>
+          <div class="name">${o.flag !== false ? flagImg(r.flair) : ''}<span class="n">${esc(shortName(r.name, 22))}</span></div>
           ${o.brand !== false ? `<div>${brandBadge(r.carName)}</div>` : ''}
           ${o.license ? `<div>${licBadge(r.licClass, r.licSr)}</div>` : ''}
           <div class="gap tnum">${r.isPlayer ? '0.0' : Math.abs(r.gap).toFixed(1)}</div>

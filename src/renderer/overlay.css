@@ -254,3 +254,7 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .st-row .xcol { text-align: center; font-size: 12px; font-weight: 700; color: #c9ced6; }
 .st-row .xcol small { font-size: 9px; color: var(--muted); margin-left: 1px; }
 .log .lrow .pb, .log .lrow .sec.pb { color: #22d36b; }
+
+/* bandeira do país */
+.flag-c { width: 18px; height: 13px; flex: none; margin-right: 6px; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+.flag-c.none { display: inline-block; box-shadow: none; }

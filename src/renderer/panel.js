@@ -10,14 +10,14 @@
       status: { connected: 'iRacing conectado', waiting: 'Aguardando o iRacing', demo: 'Demonstração' },
       anchor: 'Encaixe', nudge: 'Ajuste fino', scale: 'Tamanho', reset: 'Restaurar', options: 'Opções',
       choice: { refPB: 'Sua melhor volta', refSB: 'Melhor da sessão', refOpt: 'Sua volta otimizada', band: 'Faixa colorida', side: 'Bandeira ao lado', circle: 'Círculo', bar: 'Barra', left: 'Esquerdo', right: 'Direito', best: 'Melhores', last: 'Última volta', full: 'Completo (tempos e setores)', single: 'Só o setor', auto: 'Automático', gt: 'GT (GT3/GT4/Cup)', proto: 'Protótipo (GTP/LMP)', formula: 'Fórmula (F1/SF/Indy/F3)', formulaLow: 'Fórmula base (F4/FF/Vee)', touring: 'Turismo (TCR/Supercars)', street: 'Rua (MX-5/GR86)', stock: 'Stock/Oval' },
-      onlyInCar: 'Mostrar só dentro do carro, com o jogo na frente',
+      onlyInCar: 'Mostrar só dentro do carro, com o jogo na frente', debugLog: 'Gravar log', openLogs: 'Pasta dos logs',
       names: { standings: 'Classificação', relative: 'Relative', radar: 'Radar', flags: 'Bandeiras e punições', incidents: 'Incidentes', pitlimiter: 'Limitador do pit', sectors: 'Setores', fuel: 'Combustível', tires: 'Pneus (separado)', session: 'Sessão', delta: 'Delta', panel: 'Painel avançado', laplog: 'Log de voltas', fps: 'FPS' },
       layout: 'Layout', prof: { default: 'Padrão', practice: 'Treino', qualify: 'Quali', race: 'Corrida' },
       profHint: 'Sem layout próprio, a sessão usa o Padrão. Clique num layout pra editar (cria uma cópia do Padrão).',
       inUse: 'Em uso agora', delProfile: 'Apagar este layout',
       copyFrom: 'Copiar tudo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay pro layout', copied: 'Copiado!',
       opt: {
-        outOfCar: 'Mostrar fora do carro (box/garagem)', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
+        outOfCar: 'Mostrar fora do carro (box/garagem)', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', flag: 'Bandeira do país', hideAfterFinish: 'Sumir quando a corrida acabar', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
         hideWhenClear: 'Sumir quando não tiver carro perto', hideInQualify: 'Não mostrar no quali', opacity: 'Visibilidade', incidents: 'Mostrar incidentes',
         name: 'Nome da sessão', time: 'Tempo restante', laps: 'Voltas',
         sessionOptimal: 'Melhor otimizada da sessão', sessionBest: 'Melhor volta da sessão', predicted: 'Volta prevista', personalBest: 'Recorde pessoal',
@@ -32,14 +32,14 @@
       status: { connected: 'iRacing connected', waiting: 'Waiting for iRacing', demo: 'Demo' },
       anchor: 'Snap', nudge: 'Fine tune', scale: 'Size', reset: 'Reset', options: 'Options',
       choice: { refPB: 'Your best lap', refSB: 'Session best', refOpt: 'Your optimal lap', band: 'Color band', side: 'Flag beside text', circle: 'Circle', bar: 'Bar', left: 'Left', right: 'Right', best: 'Best', last: 'Last lap', full: 'Full (times and sectors)', single: 'Sector only', auto: 'Automatic', gt: 'GT (GT3/GT4/Cup)', proto: 'Prototype (GTP/LMP)', formula: 'Formula (F1/SF/Indy/F3)', formulaLow: 'Junior formula (F4/FF/Vee)', touring: 'Touring (TCR/Supercars)', street: 'Street (MX-5/GR86)', stock: 'Stock/Oval' },
-      onlyInCar: 'Show only in the car, with the game in front',
+      onlyInCar: 'Show only in the car, with the game in front', debugLog: 'Record log', openLogs: 'Logs folder',
       names: { standings: 'Standings', relative: 'Relative', radar: 'Radar', flags: 'Flags & penalties', incidents: 'Incidents', pitlimiter: 'Pit limiter', sectors: 'Sectors', fuel: 'Fuel', tires: 'Tires (separate)', session: 'Session', delta: 'Delta', panel: 'Advanced panel', laplog: 'Lap log', fps: 'FPS' },
       layout: 'Layout', prof: { default: 'Default', practice: 'Practice', qualify: 'Qualify', race: 'Race' },
       profHint: 'Without its own layout a session uses Default. Click a layout to edit it (creates a copy of Default).',
       inUse: 'In use now', delProfile: 'Delete this layout',
       copyFrom: 'Copy everything from', copyBtn: 'Copy', copyTo: 'Copy this overlay to layout', copied: 'Copied!',
       opt: {
-        outOfCar: 'Show outside the car (pits/garage)', deltaRef: 'Compare against', warnings: 'Invalid lap warning (practice/qualifying)', incWarnings: 'Quick incident warning (5 s)', flagStyle: 'Look', flagSide: 'Flag side', license: 'License (A 3.2)', irating: 'iRating (2.8k)', brand: 'Car brand', gap: 'Gap to leader (your class)', irGain: 'iRating prediction (+/−)', tireCmp: 'Tire in use (dry/wet)', p2p: 'Push-to-pass left', fastRepairs: 'Fast repairs used', sectorsMode: 'Sectors shown', style: 'Style', incidentsSide: 'Incidents side',
+        outOfCar: 'Show outside the car (pits/garage)', deltaRef: 'Compare against', warnings: 'Invalid lap warning (practice/qualifying)', incWarnings: 'Quick incident warning (5 s)', flagStyle: 'Look', flagSide: 'Flag side', license: 'License (A 3.2)', irating: 'iRating (2.8k)', brand: 'Car brand', flag: 'Country flag', hideAfterFinish: 'Hide when the race is over', gap: 'Gap to leader (your class)', irGain: 'iRating prediction (+/−)', tireCmp: 'Tire in use (dry/wet)', p2p: 'Push-to-pass left', fastRepairs: 'Fast repairs used', sectorsMode: 'Sectors shown', style: 'Style', incidentsSide: 'Incidents side',
         hideWhenClear: 'Hide when no car is near', hideInQualify: 'Hide in qualifying', opacity: 'Opacity', incidents: 'Show incidents',
         name: 'Session name', time: 'Time remaining', laps: 'Laps',
         sessionOptimal: 'Session optimal', sessionBest: 'Session best', predicted: 'Predicted lap', personalBest: 'Personal best',
@@ -55,14 +55,14 @@
       status: { connected: 'iRacing conectado', waiting: 'Esperando iRacing', demo: 'Demostración' },
       anchor: 'Ajuste', nudge: 'Ajuste fino', scale: 'Tamaño', reset: 'Restaurar', options: 'Opciones',
       choice: { refPB: 'Tu mejor vuelta', refSB: 'Mejor de la sesión', refOpt: 'Tu vuelta óptima', band: 'Banda de color', side: 'Bandera al lado', circle: 'Círculo', bar: 'Barra', left: 'Izquierdo', right: 'Derecho', best: 'Mejores', last: 'Última vuelta', full: 'Completo (tiempos y sectores)', single: 'Solo el sector', auto: 'Automático', gt: 'GT (GT3/GT4/Cup)', proto: 'Prototipo (GTP/LMP)', formula: 'Fórmula (F1/SF/Indy/F3)', formulaLow: 'Fórmula base (F4/FF/Vee)', touring: 'Turismo (TCR/Supercars)', street: 'Calle (MX-5/GR86)', stock: 'Stock/Óvalo' },
-      onlyInCar: 'Mostrar solo dentro del coche, con el juego al frente',
+      onlyInCar: 'Mostrar solo dentro del coche, con el juego al frente', debugLog: 'Grabar log', openLogs: 'Carpeta de logs',
       names: { standings: 'Clasificación', relative: 'Relativo', radar: 'Radar', flags: 'Banderas y sanciones', incidents: 'Incidentes', pitlimiter: 'Limitador de boxes', sectors: 'Sectores', fuel: 'Combustible', tires: 'Neumáticos (separado)', session: 'Sesión', delta: 'Delta', panel: 'Panel avanzado', laplog: 'Registro de vueltas', fps: 'FPS' },
       layout: 'Diseño', prof: { default: 'Predeterminado', practice: 'Práctica', qualify: 'Clasif.', race: 'Carrera' },
       profHint: 'Sin diseño propio, la sesión usa el Predeterminado. Haz clic en un diseño para editarlo (crea una copia del Predeterminado).',
       inUse: 'En uso ahora', delProfile: 'Borrar este diseño',
       copyFrom: 'Copiar todo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay al diseño', copied: '¡Copiado!',
       opt: {
-        outOfCar: 'Mostrar fuera del coche (boxes/garaje)', deltaRef: 'Comparar con', warnings: 'Aviso de vuelta inválida (práctica/clasificación)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Estilo', flagSide: 'Lado de la bandera', license: 'Licencia (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca del coche', gap: 'Gap al líder (tu clase)', irGain: 'Previsión de iRating (+/−)', tireCmp: 'Neumático en uso (seco/lluvia)', p2p: 'Push-to-pass restante', fastRepairs: 'Reparaciones rápidas usadas', sectorsMode: 'Sectores mostrados', style: 'Formato', incidentsSide: 'Incidentes del lado',
+        outOfCar: 'Mostrar fuera del coche (boxes/garaje)', deltaRef: 'Comparar con', warnings: 'Aviso de vuelta inválida (práctica/clasificación)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Estilo', flagSide: 'Lado de la bandera', license: 'Licencia (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca del coche', flag: 'Bandera del país', hideAfterFinish: 'Ocultar al terminar la carrera', gap: 'Gap al líder (tu clase)', irGain: 'Previsión de iRating (+/−)', tireCmp: 'Neumático en uso (seco/lluvia)', p2p: 'Push-to-pass restante', fastRepairs: 'Reparaciones rápidas usadas', sectorsMode: 'Sectores mostrados', style: 'Formato', incidentsSide: 'Incidentes del lado',
         hideWhenClear: 'Ocultar sin coches cerca', hideInQualify: 'Ocultar en clasificación', opacity: 'Opacidad', incidents: 'Mostrar incidentes',
         name: 'Nombre de la sesión', time: 'Tiempo restante', laps: 'Vueltas',
         sessionOptimal: 'Óptima de la sesión', sessionBest: 'Mejor vuelta de la sesión', predicted: 'Vuelta prevista', personalBest: 'Récord personal',
@@ -90,6 +90,7 @@
     $('#demo').checked = !!cfg.demo;
     $('#margin').value = cfg.margin;
     $('#onlyInCar').checked = cfg.onlyInCar !== false;
+    $('#debugLog').checked = !!cfg.debugLog;
     $('#onlyInCarLbl').textContent = t.onlyInCar;
     const lock = $('#lock');
     lock.textContent = cfg.locked ? t.editBtn : t.lockBtn;
@@ -180,6 +181,7 @@
     else if (b.id === 'updBtn') api.installUpdate();
     else if (b.id === 'checkUpd') api.checkUpdate();
     else if (b.id === 'logos') api.openLogos();
+    else if (b.id === 'openLogs') api.openLogs();
     else if (b.dataset.pick) { sel = b.dataset.pick; try { localStorage.setItem('sel', sel); } catch (err) { /* ok */ } render(); }
     else if (b.dataset.choice) api.setOption(b.dataset.id, b.dataset.choice, b.dataset.val);
     else if (b.dataset.anchor) api.anchor(b.dataset.id, b.dataset.anchor);
@@ -197,6 +199,7 @@
     else if (el.dataset.enable) api.setEnabled(el.dataset.enable, el.checked);
     else if (el.dataset.opt) api.setOption(el.dataset.id, el.dataset.opt, el.checked);
     else if (el.id === 'onlyInCar') api.setOnlyInCar(el.checked);
+    else if (el.id === 'debugLog') api.setDebugLog(el.checked);
     else if (el.dataset.scale) api.setScale(el.dataset.scale, Number(el.value) / 100);
     else if (el.dataset.num) api.setOption(el.dataset.id, el.dataset.num, Number(el.value));
     else if (el.dataset.copyto && el.value) { api.copyOverlay(el.dataset.copyto, el.value); el.options[0].textContent = tr().copied; el.value = ''; }

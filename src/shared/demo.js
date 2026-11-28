@@ -116,6 +116,7 @@
     session() {
       const drivers = this.cars.map((c) => ({
         CarIdx: c.idx, UserName: c.name, AbbrevName: c.name, CarNumber: String(10 + c.idx * 3),
+        FlairID: c.idx === this.player ? 31 : [223, 222, 77, 101, 71, 198, 146, 168, 13, 104, 16, 31][c.idx % 12],
         CarClassID: c.gtp ? 4029 : 2708, CarClassShortName: c.gtp ? 'GTP' : 'GT3',
         CarClassColor: c.gtp ? '0xffda59' : '0x33ceff', CarClassRelSpeed: c.gtp ? 100 : 82,
         CarClassEstLapTime: c.gtp ? 98.5 : 107.1, CarScreenName: c.car, CarPath: c.car.toLowerCase().replace(/\W+/g, ''),

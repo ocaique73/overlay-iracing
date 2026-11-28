@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Testes de cenários difíceis com telemetria sintética (largada, bandeira azul, spotter, volta inválida, bandeirada).
+const { StateBuilder } = require('../src/shared/state');
+const N = 6; const PLAYER = 2; const L = 4000; // pista de 4 km
+const session = (type) => ({
+  WeekendInfo: { TrackLength: `${L / 1000} km`, WeekendOptions: {} },
+  DriverInfo: { DriverCarIdx: PLAYER, Drivers: Array.from({ length: N }, (_, i) => ({ CarIdx: i, UserName: `P${i}`, CarClassID: 1, CarClassShortName: 'GT3', CarClassRelSpeed: 80, CarClassEstLapTime: 100, IRating: 2000, LicString: 'A 3.0', FlairID: 31 })) },
+  SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: 'Qualify', ResultsPositions: Array.from({ length: N }, (_, i) => ({ CarIdx: i, Position: i + 1, ClassPosition: i })) }, { SessionNum: 1, SessionType: type, ResultsPositions: [] }] },
+  QualifyResultsInfo: { Results: Array.from({ length: N }, (_, i) => ({ CarIdx: i, Position: i, ClassPosition: i })) },
+});
+function tel(o) {
+  return Object.assign({ SessionNum: 1, SessionState: 4, SessionFlags: 0x4, PlayerCarIdx: PLAYER, IsOnTrack: 1, PlayerTrackSurface: 3, CarLeftRight: 1,
+    CarIdxTrackSurface: Array(N).fill(3), CarIdxOnPitRoad: Array(N).fill(false), CarIdxPosition: Array(N).fill(0), CarIdxClassPosition: Array(N).fill(0),
+    CarIdxEstTime: Array(N).fill(0), LapCurrentLapTime: 10, LapLastLapTime: -1, LapCompleted: 0 }, o);
+}
+let fails = 0;
+const check = (name, ok, info = '') => { console.log(`${ok ? 'OK  ' : 'FALHOU'} ${name}${info ? '  ' + info : ''}`); if (!ok) fails++; };
+const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
+
+// 1) largada com o grid dos dois lados da linha e o contador do iRacing "adiantado" pros carros atrás da linha
+{
+  const b = new StateBuilder(); let st;
+  // P0 e P1 já passaram a linha (pct 0.01/0.005), P2..P5 atrás (0.997..0.985). iRacing: Lap=1 pra todos (bug: os de trás contam como volta 1 + 0.99)
+  const pct0 = [0.010, 0.005, 0.997, 0.993, 0.989, 0.985];
+  for (let k = 0; k < 600; k++) {
+    const dt = k / 60; const pct = pct0.map((p, i) => (p + dt * (40 - i * 0.1) / L) % 1);
+    const lap = pct.map((p, i) => (pct0[i] > 0.5 && p < 0.5 ? 2 : 1));
+    st = b.build(tel({ SessionTime: 100 + dt, SessionState: k < 30 ? 3 : 4, SessionFlags: k > 60 ? 0x20 : 0x4, CarIdxLapDistPct: pct, CarIdxLap: lap, CarIdxLapCompleted: lap.map((x) => x - 1) }), session('Race'), { nowMs: k * 16 });
+    if (k === 20) check('antes da verde = grid', order(st) === '0,1,2,3,4,5', order(st));
+  }
+  check('depois da verde, ordem certa mesmo com a volta bugada', order(st) === '0,1,2,3,4,5', order(st));
+  check('bandeira azul falsa da largada escondida', !st.flags.list.includes('blue'));
+}
+// 2) fração vira na linha antes do contador de voltas
+{
+  const b = new StateBuilder(); let st; let worst = '0,1,2,3,4,5';
+  for (let k = 0; k < 1200; k++) {
+    const dt = k / 60; const pct = Array.from({ length: N }, (_, i) => (0.9 - i * 0.004 + dt * 40 / L) % 1);
+    const lap = pct.map((p, i) => (p < 0.5 ? (p < 0.003 ? 5 : 6) : 5)); // 1 quadro atrasado
+    st = b.build(tel({ SessionTime: 500 + dt, CarIdxLapDistPct: pct, CarIdxLap: lap, CarIdxLapCompleted: lap.map((x) => x - 1) }), session('Race'), { nowMs: k * 16 });
+    if (k > 30 && order(st) !== '0,1,2,3,4,5') worst = order(st);
+  }
+  check('linha de chegada não embaralha a ordem', worst === '0,1,2,3,4,5', worst);
+}
+// 3) spotter do iRacing atrasado: carro já 10 m atrás, iRacing ainda diz "carro à esquerda"
+{
+  const b = new StateBuilder();
+  const base = { SessionTime: 900, CarIdxLap: Array(N).fill(3), CarIdxLapCompleted: Array(N).fill(2), CarLeftRight: 2 };
+  let pct = [0.30, 0.31, 0.5, 0.5 - 10 / L, 0.70, 0.80];
+  let st = b.build(tel({ ...base, CarIdxLapDistPct: pct }), session('Race'), { nowMs: 0 });
+  check('spotter limpa quando o carro já passou', !st.radar.left, `left=${st.radar.left}`);
+  pct = [0.30, 0.31, 0.5, 0.5 - 2 / L, 0.70, 0.80];
+  st = b.build(tel({ ...base, SessionTime: 900.1, CarIdxLapDistPct: pct }), session('Race'), { nowMs: 100 });
+  check('spotter continua quando o carro está do lado', st.radar.left === 1);
+}
+// 4) volta inválida no quali: aviso por 5 s
+{
+  const b = new StateBuilder(); let st; const seen = [];
+  for (let k = 0; k < 60 * 12; k++) {
+    const dt = k / 60;
+    st = b.build(tel({ SessionNum: 0, SessionTime: 50 + dt, PlayerTrackSurface: dt > 1 && dt < 1.5 ? 0 : 3, CarIdxLapDistPct: Array.from({ length: N }, (_, i) => 0.1 * i + dt / 100), CarIdxLap: Array(N).fill(2), CarIdxLapCompleted: Array(N).fill(1), LapCompleted: 1 }), session('Race'), { nowMs: k * 16 });
+    if (st.warning && st.warning.kind === 'lapInvalid') seen.push(dt);
+  }
+  const span = seen.length ? seen[seen.length - 1] - seen[0] : 0;
+  check('aviso de volta inválida fica ~5 s e some', span > 3 && span < 6, `${span.toFixed(1)} s`);
+}
+// 5) bandeirada: P0 e P1 param depois da linha, você (P2) passa eles depois da linha
+{
+  const b = new StateBuilder(); let st;
+  const p = [0.98, 0.97, 0.96, 0.5, 0.4, 0.3]; const lc = [9, 9, 9, 9, 9, 9];
+  for (let k = 0; k < 60 * 30; k++) {
+    const dt = 1 / 60;
+    for (let i = 0; i < N; i++) {
+      const stopped = (i < 2 && lc[i] === 10 && p[i] > 0.01);
+      if (!stopped) p[i] += dt * 45 / L;
+      if (p[i] >= 1) { p[i] -= 1; lc[i] += 1; }
+    }
+    const leaderDone = lc[0] >= 10;
+    st = b.build(tel({ SessionTime: 2000 + k / 60, SessionState: leaderDone ? 5 : 4, CarIdxLapDistPct: p.slice(), CarIdxLap: lc.map((x) => x + 1), CarIdxLapCompleted: lc.slice(), LapCompleted: lc[PLAYER] }), session('Race'), { nowMs: k * 16 });
+  }
+  const me = st.classes[0].drivers.findIndex((d) => d.isPlayer);
+  check('passar depois da linha não conta', me === 2, `você P${me + 1} (${order(st)})`);
+  check('classificação some quando você termina', st.raceFinished === true);
+}
+// 6) bandeira azul de verdade (carro uma volta à frente chegando por trás) continua aparecendo
+{
+  const b = new StateBuilder();
+  const pct = [0.30, 0.31, 0.5, 0.5 - 60 / L, 0.70, 0.80]; const lap = [5, 5, 5, 6, 5, 5];
+  const st = b.build(tel({ SessionTime: 1500, SessionFlags: 0x20, CarIdxLapDistPct: pct, CarIdxLap: lap, CarIdxLapCompleted: lap.map((x) => x - 1) }), session('Race'), { nowMs: 0 });
+  check('bandeira azul real aparece', st.flags.list.includes('blue'));
+}
+console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
+process.exit(fails ? 1 : 0);

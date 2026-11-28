@@ -13,6 +13,9 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const { IRacingReader, foregroundTitle } = require('./irsdk');
 const { StateBuilder } = require('../shared/state');
 const { Demo } = require('../shared/demo');
+const { Recorder } = require('./recorder');
+let recorder = null;
+const logsDir = () => path.join(app.getPath('documents'), 'Overlay iRacing', 'logs');
 
 const ANCHORS = ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 const TICK_MS = 16; // ~60 Hz, mesma taxa da telemetria do iRacing
@@ -204,7 +207,7 @@ function createPanel() {
 function panelPayload() {
   return {
     language: config.data.language, locked: config.data.locked, demo: config.data.demo,
-    margin: config.data.margin, onlyInCar: config.data.onlyInCar !== false, status: lastStatus,
+    margin: config.data.margin, onlyInCar: config.data.onlyInCar !== false, debugLog: !!config.data.debugLog, status: lastStatus,
     overlays: config.set(config.data.editProfile), editProfile: config.data.editProfile,
     profiles: Object.fromEntries(PROFILE_KEYS.map((k) => [k, !!config.data.profiles[k]])),
     activeProfile: config.active,
@@ -260,6 +263,10 @@ function tick() {
       if (!wasConnected) builder.reset(); // iRacing reaberto: começa do zero
       wasConnected = true;
       state = builder.build(res.telemetry, res.session, { nowMs: now });
+      if (config.data.debugLog) {
+        if (!recorder) recorder = new Recorder(logsDir());
+        try { recorder.write(now, res.telemetry, res.session, res.sessionChanged); } catch (e) { console.error(e); }
+      } else if (recorder && recorder.active) recorder.stop();
       status = 'connected';
       // só aparece dentro do carro e com o jogo na frente (não no menu do iRacing nem com outro programa aberto)
       if (config.data.locked && config.data.onlyInCar !== false) {
@@ -407,6 +414,8 @@ function registerIpc() {
   ipcMain.on('panel:set-language', (e, lang) => { config.data.language = lang; config.save(); broadcastConfig(); });
   ipcMain.on('panel:set-demo', (e, on) => { config.data.demo = !!on; config.save(); broadcastConfig(); });
   ipcMain.on('panel:set-only-in-car', (e, v) => { config.data.onlyInCar = !!v; config.save(); broadcastConfig(); });
+  ipcMain.on('panel:set-debug-log', (e, v) => { config.data.debugLog = !!v; config.save(); if (!v && recorder) recorder.stop(); broadcastConfig(); });
+  ipcMain.on('panel:open-logs', () => { require('fs').mkdirSync(logsDir(), { recursive: true }); shell.openPath(logsDir()); });
   ipcMain.on('panel:set-margin', (e, m) => { config.data.margin = Math.max(0, Math.min(200, Number(m) || 0)); config.save(); broadcastConfig(); });
   ipcMain.on('panel:open-logos', () => {
     const dir = path.join(app.getPath('userData'), 'logos');
@@ -418,6 +427,7 @@ function registerIpc() {
 
 // ---------------- início ----------------
 
+app.on('will-quit', () => { if (recorder) recorder.stop(); });
 app.whenReady().then(() => {
   config = new Config(app.getPath('userData'));
   builder = new StateBuilder({ store: pbStore() });
