@@ -26,7 +26,8 @@ const OVERLAYS = {
   fuel: { w: 300, h: 64, enabled: false, pos: { anchor: 'bottom-right', dy: -230 }, options: { outOfCar: false } },
   laplog: { w: 280, h: 150, enabled: false, pos: { anchor: 'center-right' }, options: { outOfCar: true, trackTemp: true } },
   fps: { w: 90, h: 34, enabled: false, pos: { anchor: 'top-center' }, options: { outOfCar: true } },
-  timetrial: { w: 280, h: 150, enabled: true, pos: { anchor: 'center-left' }, options: { outOfCar: true, ttLaps: 'auto', average: true } },
+  timetrial: { w: 280, h: 150, enabled: true, pos: { anchor: 'center-right', dy: -250 }, // meio à direita, em cima do mapa do iRacing
+    options: { outOfCar: true, ttLaps: 'auto', average: true } },
 };
 
 const PROFILE_KEYS = ['practice', 'qualify', 'race'];
@@ -43,6 +44,7 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
     if (migInc && id === 'incidents' && cur.options) cur.options.outOfCar = true;
     // incidentes ganharam o resumo embaixo: abre espaço (o número continua no mesmo lugar, em cima à esquerda)
     if (id === 'flags' && cur.h && cur.h < 280) cur.h = 280; // texto da punição agora aparece inteiro
+    if (id === 'timetrial' && cur.posV !== 2) { delete cur.x; delete cur.y; cur.posV = 2; } // nova posição padrão (meio à direita)
     if (migInc3 && id === 'incidents' && (!cur.w || cur.w <= 120) && (!cur.h || cur.h <= 80)) { cur.w = 210; cur.h = 160; }
     if (migSec && id === 'sectors' && cur.w && cur.w <= 150 && cur.h && cur.h <= 58) {
       if (typeof cur.x === 'number') cur.x -= (230 - cur.w) / 2 * (cur.scale || 1);
@@ -58,6 +60,7 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
       scale: cur.scale || 1,
       options,
     };
+    if (cur.posV) out[id].posV = cur.posV;
   }
   return out;
 }
