@@ -56,6 +56,10 @@
   add('Sessão encerrada', 'session', 260, 90, drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l) => (l === 1 ? { SessionState: 6, SessionTimeRemain: -1 } : {}) }));
   add('Sessão no grid (antes da largada)', 'session', 260, 90, drive({ laps: [101], stopAt: (l, c) => c > 5, extra: () => ({ SessionState: 1, SessionTimeRemain: 89 }) }));
   add('Sessão depois da bandeirada (tempo p/ terminar)', 'session', 260, 90, drive({ laps: [101, 101], stopAt: (l, c) => l === 1 && c > 20, extra: (l) => (l === 1 ? { SessionState: 5, SessionTimeRemain: 98 } : {}) }));
+  add('Contra o relógio (exemplo)', 'timetrial', 280, 150, Object.assign({}, race, { timetrial: { active: true, need: 4, streak: [81.42, 81.37], curClean: true, curOut: false, resetAgo: 99, done: false, bestAvg: -1, timeLeft: 1471 } }));
+  add('Contra o relógio: incidente', 'timetrial', 280, 150, Object.assign({}, race, { timetrial: { active: true, need: 4, streak: [], curClean: false, curOut: false, resetAgo: 1, done: false, bestAvg: -1, timeLeft: 1300 } }));
+  add('Contra o relógio: cumprida', 'timetrial', 280, 150, Object.assign({}, race, { timetrial: { active: true, need: 4, streak: [81.4, 81.3, 81.5, 81.2], curClean: true, curOut: false, resetAgo: 99, done: true, bestAvg: 81.35, timeLeft: 900 } }));
+  add('Contra o relógio: sem número (auto)', 'timetrial', 280, 150, Object.assign({}, race, { timetrial: { active: true, need: 0, streak: [81.4], curClean: true, curOut: false, resetAgo: 99, done: false, bestAvg: -1, timeLeft: 900 } }));
   add('Radar', 'radar', 180, 200, race);
 
   const errors = [];

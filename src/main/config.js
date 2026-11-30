@@ -26,6 +26,7 @@ const OVERLAYS = {
   fuel: { w: 300, h: 64, enabled: false, pos: { anchor: 'bottom-right', dy: -230 }, options: { outOfCar: false } },
   laplog: { w: 280, h: 150, enabled: false, pos: { anchor: 'center-right' }, options: { outOfCar: true, trackTemp: true } },
   fps: { w: 90, h: 34, enabled: false, pos: { anchor: 'top-center' }, options: { outOfCar: true } },
+  timetrial: { w: 280, h: 150, enabled: true, pos: { anchor: 'center-left' }, options: { outOfCar: true, ttLaps: 'auto', average: true } },
 };
 
 const PROFILE_KEYS = ['practice', 'qualify', 'race'];

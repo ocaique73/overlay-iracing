@@ -58,10 +58,25 @@
     return /mph/i.test(m[2]) ? v * 1.609344 : v;
   }
 
+  // quantas voltas limpas seguidas o contra o relógio pede (o iRacing pode mandar isso na sessão)
+  function ttLapsFromSession(s, cur) {
+    let found = 0;
+    const walk = (o, depth) => {
+      if (!o || typeof o !== 'object' || depth > 4 || found) return;
+      for (const [k, v] of Object.entries(o)) {
+        if (/(time\s*trial|^tt).*laps|laps.*(time\s*trial|tt)|consecutive/i.test(k) && /^\d+$/.test(String(v).trim())) { found = parseInt(v, 10); return; }
+        if (typeof v === 'object') walk(v, depth + 1);
+      }
+    };
+    walk(cur, 0); walk((s || {}).WeekendInfo, 0);
+    return found > 0 && found <= 50 ? found : 0;
+  }
+
   // layout por tipo de sessão
   function profileKeyOf(type) {
     const s = String(type || '').toLowerCase();
     if (s.includes('race')) return 'race';
+    if (s.includes('time trial') || s.includes('timetrial')) return 'race'; // contra o relógio usa o layout da corrida
     if (s.includes('qual')) return 'qualify';
     return 'practice';
   }
@@ -608,6 +623,32 @@
         this.lapIncidentStart = incidents;
         this.lapOffTrack = false;
       }
+      // ---------- contra o relógio (Time Trial) ----------
+      // Missão do iRacing: N voltas seguidas sem nenhum incidente (dentro de 30 min). Qualquer incidente
+      // zera a sequência na hora; a volta de saída do box não conta. Vale a média da melhor sequência.
+      const isTT = /time\s*trial/i.test(sessionType);
+      if (isTT) {
+        const tt = this.tt || (this.tt = { streak: [], lastInc: incidents, lastDone: playerLapsDone, curClean: true, curOut: true, resetAt: -99, bestAvg: -1, done: false, need: ttLapsFromSession(s, cur) });
+        const offNow = num(t.PlayerTrackSurface, 3) === 0;
+        if (incidents > tt.lastInc || (offNow && !onPitRoad)) {
+          if (tt.streak.length || tt.curClean) { if (!tt.curOut) tt.resetAt = sessionTime; }
+          if (!tt.curOut) { tt.streak = []; tt.curClean = false; }
+        }
+        tt.lastInc = incidents;
+        if (onPitRoad) tt.curOut = true; // passou pelo box: essa volta não conta
+        if (playerLapsDone > tt.lastDone) {
+          if (!tt.curOut && tt.curClean) tt.streak.push({ lap: playerLapsDone, time: -1 });
+          tt.curClean = true; tt.curOut = onPitRoad; tt.lastDone = playerLapsDone;
+        }
+        // tempos das voltas da sequência (chegam ~1 s depois da linha)
+        for (const e of tt.streak) if (e.time <= 0) { const l = this.laps.find((x) => x.lap === e.lap && x.time > 0); if (l) e.time = l.time; }
+        const need = tt.need > 0 ? tt.need : 0;
+        if (need && tt.streak.length >= need) {
+          tt.done = true;
+          const win = tt.streak.slice(-need);
+          if (win.every((e) => e.time > 0)) { const avg = win.reduce((a, e) => a + e.time, 0) / need; if (tt.bestAvg < 0 || avg < tt.bestAvg) tt.bestAvg = avg; }
+        }
+      } else this.tt = null;
       if (this.pendingLap) {
         const p = this.pendingLap;
         // Regras do Marble Trace pro LapLastLapTime:
@@ -851,6 +892,8 @@
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5 },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
+        timetrial: this.tt ? { active: true, need: this.tt.need, streak: this.tt.streak.map((e) => e.time), curClean: this.tt.curClean, curOut: this.tt.curOut,
+          resetAgo: sessionTime - this.tt.resetAt, done: this.tt.done, bestAvg: this.tt.bestAvg, timeLeft: num(t.SessionTimeRemain, -1), onTrack: !!t.IsOnTrack } : null,
         warning,
         incWarning: this.incWarn,
         laps: { list: this.laps.slice(), best: logBest },

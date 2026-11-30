@@ -672,5 +672,38 @@
     },
   };
 
-  root.Overlays = { standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, TIRE_RANGES };
+  // ======================= CONTRA O RELÓGIO =======================
+  // Missão: N voltas seguidas sem incidente. Cada volta limpa vira um ✓; incidente zera tudo.
+  const timetrial = {
+    render(el, s, ctx) {
+      const t = ctx.t; const o = ctx.opts; const tx = t.tt;
+      let tt = s.timetrial;
+      if (!tt && ctx.edit) tt = { active: true, need: 4, streak: [81.42, 81.37], curClean: true, curOut: false, resetAgo: 99, done: false, bestAvg: -1, timeLeft: 1471 };
+      if (!tt) { el.innerHTML = ''; return; }
+      const need = o.ttLaps && o.ttLaps !== 'auto' ? parseInt(o.ttLaps, 10) : (tt.need || 0);
+      const n = tt.streak.length;
+      const total = need || Math.max(n + 1, 4);
+      const boxes = [];
+      for (let i = 0; i < total; i++) {
+        if (i < n) boxes.push('<i class="ok">✓</i>');
+        else if (i === n && !tt.done) boxes.push(`<i class="cur ${tt.curOut ? 'out' : tt.curClean ? 'clean' : 'bad'}">${tt.curOut ? '' : tt.curClean ? '•' : '✗'}</i>`);
+        else boxes.push('<i></i>');
+      }
+      const goal = need ? tx.goal.replace('{n}', need) : tx.goalUnknown;
+      const status = tt.done && need && n >= need ? `<div class="ttdone">✓ ${esc(tx.done)}</div>`
+        : tt.resetAgo < 5 ? `<div class="ttreset">✗ ${esc(tx.reset)}</div>`
+          : `<div class="ttcur ${tt.curOut ? 'out' : tt.curClean ? 'clean' : 'bad'}">${esc(tt.curOut ? tx.outLap : tt.curClean ? tx.clean : tx.bad)}</div>`;
+      const times = tt.streak.filter((x) => x > 0);
+      const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : -1;
+      const avgRow = o.average !== false && (avg > 0 || tt.bestAvg > 0)
+        ? `<div class="ttavg"><span>${esc(tx.avg)}</span><b class="tnum">${fmtLap(avg)}</b>${tt.bestAvg > 0 ? `<span>${esc(tx.best)}</span><b class="tnum best">${fmtLap(tt.bestAvg)}</b>` : ''}</div>` : '';
+      el.innerHTML = `<div class="tt">
+        <div class="tthead"><span>${esc(tx.title)}</span><b class="tnum">${tt.timeLeft >= 0 ? fmtClock(tt.timeLeft) : ''}</b></div>
+        <div class="ttgoal">${esc(goal)}${!need ? ` <em>${esc(tx.setHint)}</em>` : ''}</div>
+        <div class="ttboxes">${boxes.join('')}</div>
+        ${status}${avgRow}</div>`;
+    },
+  };
+
+  root.Overlays = { standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
 }(typeof self !== 'undefined' ? self : this));

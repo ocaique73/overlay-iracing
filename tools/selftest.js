@@ -207,5 +207,26 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   const lv = st.laps.list.find((l) => l.lap === 2);
   check('volta inválida aparece com o tempo (riscada)', lv && lv.invalid && Math.abs(lv.time - 99.5) < 0.05, lv ? lv.time.toFixed(3) : 'sem volta 2');
 }
+// 13) contra o relógio: voltas limpas viram ✓, incidente zera na hora, volta de saída do box não conta
+{
+  const b = new StateBuilder(); const ses = session('Time Trial'); ses.SessionInfo.Sessions[1].SessionType = 'Time Trial';
+  let T = 100; let done = 0; let inc = 0; const seq = [];
+  const laps = [100, 100, 100, 100, 100, 100, 100, 100];
+  for (let L = 0; L < laps.length; L++) {
+    const n = 6000;
+    for (let k = 0; k < n; k++) {
+      const cur = k / 60; const pct = cur / 100; T += 1 / 60;
+      if (L === 2 && k === 3000) inc += 1; // incidente no meio da volta 3
+      const st = b.build(tel({ SessionTime: T, OnPitRoad: L === 0 && k < 600, PlayerCarMyIncidentCount: inc, LapCurrentLapTime: cur, LapLastLapTime: L ? 100 + L / 100 : -1, LapCompleted: done,
+        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, L + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0] }), ses, { nowMs: T * 1000 });
+      if (k === n - 1) seq.push(st.timetrial ? st.timetrial.streak.length + (st.timetrial.curClean ? '' : 'x') : 'nada');
+      if (L === 2 && k === 3010 && !(st.timetrial.resetAgo < 5)) seq.push('SEM-AVISO');
+    }
+    done += 1;
+  }
+  // volta 1 = saída do box (não conta), 2 limpa, 3 incidente (zera), 4..8 limpas
+  check('contra o relógio: conta, zera no incidente e ignora a saída do box', seq.join(' ') === '0 0 0x 0 1 2 3 4', seq.join(' ')); // (contagem lida no fim de cada volta, antes de cruzar a linha)
+  check('contra o relógio usa o layout da corrida', b.build(tel({ SessionTime: T + 1, CarIdxLapDistPct: [0.9, 0.8, 0.1, 0.6, 0.5, 0.4], CarIdxLap: Array(N).fill(9), CarIdxLapCompleted: Array(N).fill(8), LapCompleted: 8 }), ses, { nowMs: (T + 1) * 1000 }).profileKey === 'race');
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);
