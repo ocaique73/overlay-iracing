@@ -890,6 +890,7 @@
         relative,
         radar,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
+        inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
         flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5 },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         timetrial: this.tt ? { active: true, need: this.tt.need, streak: this.tt.streak.map((e) => e.time), curClean: this.tt.curClean, curOut: this.tt.curOut,

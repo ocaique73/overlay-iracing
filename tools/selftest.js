@@ -80,7 +80,7 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   }
   const me = st.classes[0].drivers.findIndex((d) => d.isPlayer);
   check('passar depois da linha não conta', me === 2, `você P${me + 1} (${order(st)})`);
-  check('classificação some quando você termina', st.raceFinished === true);
+  check('corrida terminada é detectada (some só quando sair do carro)', st.raceFinished === true && st.inCar === true);
 }
 // 6) bandeira azul de verdade (carro uma volta à frente chegando por trás) continua aparecendo
 {

@@ -60,8 +60,9 @@
     animated: true,
     rows: (ctx) => Math.max(1, Math.floor((ctx.h - 22) / 25)),
     render(el, s, ctx) {
-      // corrida acabou: some e deixa o resultado oficial do iRacing aparecer
-      if (ctx.opts.hideAfterFinish !== false && s.raceFinished && !ctx.edit) { el.innerHTML = ''; return; }
+      // corrida acabou E você saiu do carro (segurou ESC): some e deixa o resultado oficial do iRacing aparecer.
+      // Antes disso (volta de desaceleração, ainda no carro) continua na tela.
+      if (ctx.opts.hideAfterFinish !== false && s.raceFinished && s.inCar === false && !ctx.edit) { el.innerHTML = ''; return; }
       const o = ctx.opts;
       const nSec = s.sectorsCount || 3;
       const cols = ['28px', '3px', 'minmax(90px,1fr)'];
