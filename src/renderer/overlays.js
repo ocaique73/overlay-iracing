@@ -681,6 +681,17 @@
       let tt = s.timetrial;
       if (!tt && ctx.edit) tt = { active: true, need: 4, streak: [81.42, 81.37], curClean: true, curOut: false, resetAgo: 99, done: false, bestAvg: -1, timeLeft: 1471 };
       if (!tt) { el.innerHTML = ''; return; }
+      if (tt.mode === 'attack') {
+        // contra o tempo (Time Attack): vale a sua melhor volta limpa
+        const st = tt.curOut ? 'out' : tt.curClean ? 'clean' : 'bad';
+        const last = tt.lastLap > 0 || tt.lastLap === -1 ? fmtLap(tt.lastLap) : '';
+        el.innerHTML = `<div class="tt">
+          <div class="tthead"><span>${esc(tx.titleAttack)}</span><b class="tnum">${tt.timeLeft >= 0 ? fmtClock(tt.timeLeft) : ''}</b></div>
+          <div class="ttgoal">${esc(tx.goalAttack)}</div>
+          ${tt.resetAgo < 5 ? `<div class="ttreset">✗ ${esc(tx.badLap)}</div>` : `<div class="ttcur ${st}">${esc(tt.curOut ? tx.outLap : tt.curClean ? tx.clean : tx.bad)}</div>`}
+          <div class="ttavg"><span>${esc(tx.bestLap)}</span><b class="tnum best">${fmtLap(tt.bestLap)}</b><span>${esc(tx.lastLap)}</span><b class="tnum${tt.lastInvalid ? ' inv' : ''}">${last}</b></div></div>`;
+        return;
+      }
       const need = o.ttLaps && o.ttLaps !== 'auto' ? parseInt(o.ttLaps, 10) : (tt.need || 0);
       const n = tt.streak.length;
       const total = need || Math.max(n + 1, 4);

@@ -228,5 +228,23 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('contra o relógio: conta, zera no incidente e ignora a saída do box', seq.join(' ') === '0 0 0x 0 1 2 3 4', seq.join(' ')); // (contagem lida no fim de cada volta, antes de cruzar a linha)
   check('contra o relógio usa o layout da corrida', b.build(tel({ SessionTime: T + 1, CarIdxLapDistPct: [0.9, 0.8, 0.1, 0.6, 0.5, 0.4], CarIdxLap: Array(N).fill(9), CarIdxLapCompleted: Array(N).fill(8), LapCompleted: 8 }), ses, { nowMs: (T + 1) * 1000 }).profileKey === 'race');
 }
+// 14) contra o tempo (Time Attack): o iRacing roda como 'Lone Qualify' com nome 'TIME ATTACK'
+{
+  const b = new StateBuilder(); const ses = session('Lone Qualify'); ses.SessionInfo.Sessions[1].SessionName = 'TIME ATTACK';
+  let T = 100; let done = 0; let inc = 0; let st;
+  const laps = [100, 99, 98.5, 99.2];
+  for (let L = 0; L < laps.length; L++) {
+    const lt = laps[L]; const n = Math.round(lt * 60);
+    for (let k = 0; k < n; k++) {
+      const cur = k / 60; const pct = cur / lt; T += 1 / 60;
+      if (L === 2 && k === 3000) inc += 1;
+      st = b.build(tel({ SessionTime: T, PlayerCarMyIncidentCount: inc, LapCurrentLapTime: cur, LapLastLapTime: L ? laps[L - 1] : -1, LapCompleted: done,
+        CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [1, 1, L + 1, 1, 1, 1], CarIdxLapCompleted: [0, 0, done, 0, 0, 0] }), ses, { nowMs: T * 1000 });
+    }
+    done += 1;
+  }
+  const tt = st.timetrial;
+  check('contra o tempo: reconhece, usa layout da corrida e guarda a melhor volta limpa', tt && tt.mode === 'attack' && st.profileKey === 'race' && Math.abs(tt.bestLap - 99) < 0.01 && st.session.type === 'Time Attack', tt ? tt.mode + ' ' + st.profileKey + ' ' + tt.bestLap + ' ' + st.session.type : 'nada');
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

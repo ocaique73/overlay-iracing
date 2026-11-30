@@ -280,3 +280,4 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .tt .ttreset { font-size: 12.5px; color: #fff; background: #b3261e; border-radius: 4px; padding: 3px 6px; }
 .tt .ttdone { font-size: 12.5px; color: #fff; background: #1f8a4c; border-radius: 4px; padding: 3px 6px; }
 .tt .ttavg { display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: #9aa0aa; } .tt .ttavg b { color: #e6e8ec; margin-right: 8px; } .tt .ttavg b.best { color: #c084fc; }
+.tt .ttavg b.inv { color: #8a8f98; text-decoration: line-through; text-decoration-thickness: 1px; }

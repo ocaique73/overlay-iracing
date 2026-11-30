@@ -165,6 +165,11 @@
       const playerIdx = num(t.PlayerCarIdx, num(driverInfo.DriverCarIdx, 0));
       const sessionTime = num(t.SessionTime);
       const sessionType = String(cur.SessionType || '');
+      // contra o tempo/relógio: o iRacing roda como 'Lone Qualify' com o nome 'TIME ATTACK' (visto na tela).
+      // Olha tipo, nome da sessão e tipo do evento juntos.
+      const sessKind = [cur.SessionType, cur.SessionName, (s.WeekendInfo || {}).EventType].map((x) => String(x || '')).join(' ');
+      const isAttack = /time\s*attack/i.test(sessKind);
+      const isTrial = /time\s*trial/i.test(sessKind);
       const isRace = /race/i.test(sessionType);
 
       const lapPct = arr(t.CarIdxLapDistPct);
@@ -626,9 +631,9 @@
       // ---------- contra o relógio (Time Trial) ----------
       // Missão do iRacing: N voltas seguidas sem nenhum incidente (dentro de 30 min). Qualquer incidente
       // zera a sequência na hora; a volta de saída do box não conta. Vale a média da melhor sequência.
-      const isTT = /time\s*trial/i.test(sessionType);
+      const isTT = isAttack || isTrial;
       if (isTT) {
-        const tt = this.tt || (this.tt = { streak: [], lastInc: incidents, lastDone: playerLapsDone, curClean: true, curOut: true, resetAt: -99, bestAvg: -1, done: false, need: ttLapsFromSession(s, cur) });
+        const tt = this.tt || (this.tt = { mode: isAttack ? 'attack' : 'trial', streak: [], lastInc: incidents, lastDone: playerLapsDone, curClean: true, curOut: true, resetAt: -99, bestAvg: -1, done: false, need: ttLapsFromSession(s, cur) });
         const offNow = num(t.PlayerTrackSurface, 3) === 0;
         if (incidents > tt.lastInc || (offNow && !onPitRoad)) {
           if (tt.streak.length || tt.curClean) { if (!tt.curOut) tt.resetAt = sessionTime; }
@@ -782,7 +787,7 @@
       const phase = ssClock >= 6 ? 'over' : ssClock === 5 ? 'checkered' : (ssClock > 0 && ssClock < 4) ? 'grid' : 'run';
       const phaseClock = (phase === 'grid' || phase === 'checkered') && rawRemain >= 0 && rawRemain < 36000 ? rawRemain : null;
       const session = {
-        type: sessionType,
+        type: isAttack ? 'Time Attack' : isTrial ? 'Time Trial' : sessionType,
         name: cur.SessionName || sessionType,
         timeRemain: clock,
         ended: ssClock >= 5,
@@ -878,7 +883,7 @@
       return {
         connected: true,
         nowMs,
-        profileKey: profileKeyOf(sessionType),
+        profileKey: profileKeyOf(isAttack || isTrial ? 'race' : sessionType), // contra o tempo usa o layout da corrida
         fuel: fuelState,
         pit,
         sectors: sectorState,
@@ -893,7 +898,10 @@
         inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
         flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5 },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
-        timetrial: this.tt ? { active: true, need: this.tt.need, streak: this.tt.streak.map((e) => e.time), curClean: this.tt.curClean, curOut: this.tt.curOut,
+        timetrial: this.tt ? { active: true, mode: this.tt.mode,
+          bestLap: this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1),
+          lastLap: this.laps.length ? this.laps[this.laps.length - 1].time : -1, lastInvalid: this.laps.length ? !!this.laps[this.laps.length - 1].invalid : false,
+          need: this.tt.need, streak: this.tt.streak.map((e) => e.time), curClean: this.tt.curClean, curOut: this.tt.curOut,
           resetAgo: sessionTime - this.tt.resetAt, done: this.tt.done, bestAvg: this.tt.bestAvg, timeLeft: num(t.SessionTimeRemain, -1), onTrack: !!t.IsOnTrack } : null,
         warning,
         incWarning: this.incWarn,
