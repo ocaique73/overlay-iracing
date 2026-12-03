@@ -63,6 +63,11 @@
   add('Contra o relógio: sem número (auto)', 'timetrial', 280, 150, Object.assign({}, race, { timetrial: { active: true, need: 0, streak: [81.4], curClean: true, curOut: false, resetAgo: 99, done: false, bestAvg: -1, timeLeft: 900 } }));
   add('Classificação: corrida acabou, ainda no carro (aparece)', 'standings', 380, 200, Object.assign({}, race, { raceFinished: true, inCar: true }));
   add('Classificação: corrida acabou, segurou ESC (some)', 'standings', 380, 200, Object.assign({}, race, { raceFinished: true, inCar: false }));
+  const rad = (left, right, off) => Object.assign({}, race, { radar: { left, right, ahead: null, behind: null, sideOffset: off, near: true } });
+  add('Radar: carro à DIREITA ficando pra trás (−4 m)', 'radar', 180, 200, rad(0, 1, -4));
+  add('Radar: carro à DIREITA mais pra frente (+4 m)', 'radar', 180, 200, rad(0, 1, 4));
+  add('Radar: carro à ESQUERDA ficando pra trás (−4 m)', 'radar', 180, 200, rad(1, 0, -4));
+  add('Radar: carro à ESQUERDA mais pra frente (+4 m)', 'radar', 180, 200, rad(1, 0, 4));
   add('Radar', 'radar', 180, 200, race);
 
   const errors = [];

@@ -182,6 +182,7 @@
       const left = r.left || (sample ? 1 : 0); const right = r.right || (sample ? 1 : 0);
       const behind = r.behind !== null && r.behind !== undefined ? r.behind : (sample ? -8 : null);
       const ahead = r.ahead;
+      // yOff > 0 = o carro do lado está mais pra frente (sobe); < 0 = ficando pra trás (desce). Igual dos dois lados.
       const bar = (dir, count, yOff) => {
         if (!count) return '';
         const len = W * (count > 1 ? 0.32 : 0.25);
@@ -214,7 +215,7 @@
             <stop offset="0.7" stop-color="#fff" stop-opacity="0.75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         </defs>
         ${half(ahead, true)}${half(behind, false)}
-        ${bar(-1, left, off)}${bar(1, right, -off)}
+        ${bar(-1, left, off)}${bar(1, right, off)}
         <line x1="${cx}" y1="${H * 0.14}" x2="${cx}" y2="${H * 0.86}" stroke="url(#fadeV)" stroke-width="1" stroke-dasharray="2 3"/>
         <line x1="${W * 0.2}" y1="${cy}" x2="${W * 0.8}" y2="${cy}" stroke="url(#fadeH)" stroke-width="1" stroke-dasharray="2 3"/>
         <line x1="${W * 0.32}" y1="${cy - carH * 0.32}" x2="${W * 0.68}" y2="${cy - carH * 0.32}" stroke="#fff" stroke-width="1" stroke-dasharray="1 3" stroke-opacity="0.45"/>

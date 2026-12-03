@@ -246,5 +246,18 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   const tt = st.timetrial;
   check('contra o tempo: reconhece, usa layout da corrida e guarda a melhor volta limpa', tt && tt.mode === 'attack' && st.profileKey === 'race' && Math.abs(tt.bestLap - 99) < 0.01 && st.session.type === 'Time Attack', tt ? tt.mode + ' ' + st.profileKey + ' ' + tt.bestLap + ' ' + st.session.type : 'nada');
 }
+// 15) desenho do radar: carro que você está passando desce (fica pra trás) dos DOIS lados (no lado direito estava invertido)
+{
+  const vm = require('vm'); const fs = require('fs'); const path = require('path');
+  const ctxw = { window: {}, console }; ctxw.window = ctxw; vm.createContext(ctxw);
+  for (const f of ['i18n.js', 'common.js', 'flair.js', 'overlays.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/renderer', f), 'utf8'), ctxw);
+  const R = ctxw.Overlays.radar;
+  const barY = (left, right, off, id) => {
+    const el = {}; R.render(el, { radar: { left, right, sideOffset: off, near: true, ahead: null, behind: null } }, { opts: {}, w: 180, h: 200, edit: false, t: {} });
+    const m = el.innerHTML.match(new RegExp('<rect x="[^"]+" y="([^"]+)"[^>]*fill="url\\(#' + id + '\\)"')); return m ? parseFloat(m[1]) : NaN;
+  };
+  const rBack = barY(0, 1, -4, 'rr'); const rFront = barY(0, 1, 4, 'rr'); const lBack = barY(1, 0, -4, 'rl'); const lFront = barY(1, 0, 4, 'rl');
+  check('radar: carro ficando pra trás desce e o da frente sobe, nos dois lados', rBack > rFront && lBack > lFront && Math.abs(rBack - lBack) < 0.01, `dir ${rBack}/${rFront} esq ${lBack}/${lFront}`);
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);
