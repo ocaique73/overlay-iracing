@@ -51,7 +51,24 @@ function run(name, cars, seconds, opts = {}) {
   }
   return errs;
 }
-module.exports = { run };
+// desenho de verdade (o mesmo código do overlay) pra conferir o que aparece na tela
+let R = null;
+function renderRadar(radar, w = 180, h = 200) {
+  if (!R) {
+    const vm = require('vm'); const fs = require('fs'); const path = require('path');
+    const c = { console }; c.window = c; vm.createContext(c);
+    for (const f of ['i18n.js', 'common.js', 'flair.js', 'overlays.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/renderer', f), 'utf8'), c);
+    R = c.Overlays.radar;
+  }
+  const el = {}; R.render(el, { radar }, { opts: {}, w, h, edit: false, t: {} });
+  const rects = [...el.innerHTML.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"([^>]*)>/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], rest: m[5] }));
+  const me = rects.find((r) => /fill="#fff"/.test(r.rest));
+  const bars = rects.filter((r) => /url\(#r[lr]\)/.test(r.rest)).map((r) => ({ ...r, side: /#rl/.test(r.rest) ? -1 : 1 }));
+  const boxes = rects.filter((r) => /#f5c400/.test(r.rest)).map((r) => ({ ...r, side: r.x + r.w / 2 < me.x ? -1 : r.x > me.x + me.w ? 1 : 0 }));
+  return { me, bars, boxes };
+}
+const overlapsY = (a, b) => a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+module.exports = { run, renderRadar, overlapsY };
 if (require.main === module) {
   const cases = [
     ['passando pela direita', [{ idx: 1, m0: 15, v: -4, lane: 1 }], 8],

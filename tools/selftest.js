@@ -305,5 +305,24 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
     check('radar: três lado a lado "do nada" não troca os lados', swapped === 0 && both > 0, `trocado ${swapped}, os dois lados ${both}`);
   }
 }
+// 17) o que aparece NA TELA bate com a pista: carro sobreposto de verdade = desenho encostado no seu;
+//     carro que já passou (mais de um carro de distância) = desenho já fora do lado do seu carro
+{
+  const { run, renderRadar, overlapsY } = require('./radartest');
+  for (const [nm, cars] of [['passando pela direita', [{ idx: 1, m0: 15, v: -4, lane: 1 }]], ['sendo passado pela esquerda', [{ idx: 1, m0: -15, v: 4, lane: -1 }]], ['três lado a lado', [{ idx: 1, m0: 1.5, v: -0.15, lane: -1 }, { idx: 2, m0: -12, v: 3, lane: 1 }]]]) {
+    const errs = [];
+    run(nm, cars, 8, { check: (r, live, t) => {
+      const g = renderRadar(r);
+      for (const c of live) {
+        if (c.lane === 0) continue;
+        const drawn = [...g.bars.filter((b) => b.side === c.lane), ...g.boxes.filter((b) => b.side === c.lane)];
+        const beside = drawn.some((b) => overlapsY(b, g.me));
+        if (Math.abs(c.m) < 4.2 && !beside) errs.push(`${t.toFixed(2)}s: carro do lado (${c.m.toFixed(1)} m) e o desenho não está do lado`);
+        if (Math.abs(c.m) > 5.2 && beside) errs.push(`${t.toFixed(2)}s: carro já a ${c.m.toFixed(1)} m e o desenho ainda aparece do lado`);
+      }
+    } });
+    check('radar na tela: ' + nm, errs.length === 0, errs.slice(0, 2).join(' | '));
+  }
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

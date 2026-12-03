@@ -171,15 +171,18 @@
       const r = s.radar || {};
       const o = ctx.opts;
       const W = ctx.w; const H = ctx.h; const cx = W / 2; const cy = H / 2;
-      const pxm = Math.min(W, H) / 46; // pixels por metro (20 m cabem com folga)
+      // Escala única: o desenho de cada carro tem o comprimento de um carro de verdade (~4,7 m).
+      // Antes o carro desenhado valia ~7 m: um carro que já tinha passado ainda aparecia "do lado".
       const carW = Math.max(10, W * 0.07); const carH = carW * 2.3;
+      const CAR_M = 4.7;
+      const pxm = carH / CAR_M; // pixels por metro
       // no quali o radar não aparece (opção, ligada por padrão)
       if (o.hideInQualify !== false && r.qualify && !ctx.edit) { el.innerHTML = ''; return; }
       const sample = ctx.edit && s.sample;
       const hide = o.hideWhenClear !== false && !r.near && !ctx.edit;
       const alpha = (typeof o.opacity === 'number' ? o.opacity : 50) / 100;
       // carros do lado: cada lado segue o SEU carro (m > 0 = mais pra frente = sobe; m < 0 = ficando pra trás = desce)
-      const clampM = (m) => Math.max(-6, Math.min(6, m || 0));
+      const clampM = (m) => Math.max(-8, Math.min(8, m || 0));
       const leftM = Array.isArray(r.leftM) && r.leftM.length ? r.leftM : (r.left ? [r.sideOffset || 0] : (sample ? [1.6] : []));
       const rightM = Array.isArray(r.rightM) && r.rightM.length ? r.rightM : (r.right ? [r.sideOffset || 0] : (sample ? [-2.2] : []));
       const left = r.left || (sample ? 1 : 0); const right = r.right || (sample ? 1 : 0);
@@ -199,15 +202,15 @@
         if (c.m > 0 && (nearAhead === null || c.m < nearAhead.m)) nearAhead = c;
         if (c.m < 0 && (nearBehind === null || c.m > nearBehind.m)) nearBehind = c;
       }
+      const edgeY = (y) => Math.max(carH / 2 + 2, Math.min(H - carH / 2 - 2, y)); // longe demais: fica na borda
       const carBox = (c) => {
-        const y = cy - c.m * pxm;
-        if (y < -carH || y > H + carH) return '';
+        const y = edgeY(cy - c.m * pxm);
         const k = Math.max(0.35, 1 - Math.abs(c.m) / 22); // mais perto = mais forte
         return `<rect x="${laneX(c.lane) - carW / 2}" y="${y - carH / 2}" width="${carW}" height="${carH}" rx="${carW * 0.22}" fill="#f5c400" opacity="${k}"/>`;
       };
       const label = (c) => {
         if (!c || o.distances === false) return '';
-        const y = cy - c.m * pxm + (c.m > 0 ? -carH / 2 - 4 : carH / 2 + 12);
+        const y = edgeY(cy - c.m * pxm) + (c.m > 0 ? -carH / 2 - 4 : carH / 2 + 12);
         const yy = Math.max(11, Math.min(H - 3, y));
         return `<text x="${laneX(c.lane) + carW / 2 + 4}" y="${yy}" font-size="11" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.7)" stroke-width="2.5" paint-order="stroke">${Math.round(Math.abs(c.m))} m</text>`;
       };
