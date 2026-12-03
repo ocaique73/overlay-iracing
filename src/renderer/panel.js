@@ -18,7 +18,7 @@
       copyFrom: 'Copiar tudo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay pro layout', copied: 'Copiado!',
       opt: {
         outOfCar: 'Mostrar fora do carro (box/garagem)', ttLaps: 'Voltas limpas exigidas', average: 'Média das voltas', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', flag: 'Bandeira do país', hideAfterFinish: 'Sumir ao sair do carro (ESC) depois da corrida', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
-        hideWhenClear: 'Sumir quando não tiver carro perto', hideInQualify: 'Não mostrar no quali', distances: 'Distância em metros', opacity: 'Visibilidade', incidents: 'Mostrar incidentes',
+        hideWhenClear: 'Sumir quando não tiver carro perto', hideInQualify: 'Não mostrar no quali', opacity: 'Visibilidade', incidents: 'Mostrar incidentes',
         name: 'Nome da sessão', time: 'Tempo restante', laps: 'Voltas',
         sessionOptimal: 'Melhor otimizada da sessão', sessionBest: 'Melhor volta da sessão', predicted: 'Volta prevista', personalBest: 'Recorde pessoal',
         temps: 'Temperaturas', bestLap: 'Melhor volta', position: 'Posição', pitLimiter: 'Aviso do limitador do pit', tires: 'Temperatura dos pneus', trackTemp: 'Temperatura da pista', tireNumbers: 'Números nos pneus',
@@ -40,7 +40,7 @@
       copyFrom: 'Copy everything from', copyBtn: 'Copy', copyTo: 'Copy this overlay to layout', copied: 'Copied!',
       opt: {
         outOfCar: 'Show outside the car (pits/garage)', ttLaps: 'Clean laps required', average: 'Lap average', deltaRef: 'Compare against', warnings: 'Invalid lap warning (practice/qualifying)', incWarnings: 'Quick incident warning (5 s)', flagStyle: 'Look', flagSide: 'Flag side', license: 'License (A 3.2)', irating: 'iRating (2.8k)', brand: 'Car brand', flag: 'Country flag', hideAfterFinish: 'Hide when leaving the car (ESC) after the race', gap: 'Gap to leader (your class)', irGain: 'iRating prediction (+/−)', tireCmp: 'Tire in use (dry/wet)', p2p: 'Push-to-pass left', fastRepairs: 'Fast repairs used', sectorsMode: 'Sectors shown', style: 'Style', incidentsSide: 'Incidents side',
-        hideWhenClear: 'Hide when no car is near', hideInQualify: 'Hide in qualifying', distances: 'Distance in meters', opacity: 'Opacity', incidents: 'Show incidents',
+        hideWhenClear: 'Hide when no car is near', hideInQualify: 'Hide in qualifying', opacity: 'Opacity', incidents: 'Show incidents',
         name: 'Session name', time: 'Time remaining', laps: 'Laps',
         sessionOptimal: 'Session optimal', sessionBest: 'Session best', predicted: 'Predicted lap', personalBest: 'Personal best',
         temps: 'Temperatures', bestLap: 'Best lap', position: 'Position', pitLimiter: 'Pit limiter warning', tires: 'Tire temperatures', trackTemp: 'Track temperature', tireNumbers: 'Numbers on tires',
@@ -63,7 +63,7 @@
       copyFrom: 'Copiar todo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay al diseño', copied: '¡Copiado!',
       opt: {
         outOfCar: 'Mostrar fuera del coche (boxes/garaje)', ttLaps: 'Vueltas limpias exigidas', average: 'Media de vueltas', deltaRef: 'Comparar con', warnings: 'Aviso de vuelta inválida (práctica/clasificación)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Estilo', flagSide: 'Lado de la bandera', license: 'Licencia (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca del coche', flag: 'Bandera del país', hideAfterFinish: 'Ocultar al salir del coche (ESC) tras la carrera', gap: 'Gap al líder (tu clase)', irGain: 'Previsión de iRating (+/−)', tireCmp: 'Neumático en uso (seco/lluvia)', p2p: 'Push-to-pass restante', fastRepairs: 'Reparaciones rápidas usadas', sectorsMode: 'Sectores mostrados', style: 'Formato', incidentsSide: 'Incidentes del lado',
-        hideWhenClear: 'Ocultar sin coches cerca', hideInQualify: 'Ocultar en clasificación', distances: 'Distancia en metros', opacity: 'Opacidad', incidents: 'Mostrar incidentes',
+        hideWhenClear: 'Ocultar sin coches cerca', hideInQualify: 'Ocultar en clasificación', opacity: 'Opacidad', incidents: 'Mostrar incidentes',
         name: 'Nombre de la sesión', time: 'Tiempo restante', laps: 'Vueltas',
         sessionOptimal: 'Óptima de la sesión', sessionBest: 'Mejor vuelta de la sesión', predicted: 'Vuelta prevista', personalBest: 'Récord personal',
         temps: 'Temperaturas', bestLap: 'Mejor vuelta', position: 'Posición', pitLimiter: 'Aviso del limitador', tires: 'Temperatura de neumáticos', trackTemp: 'Temperatura de pista', tireNumbers: 'Números en neumáticos',

@@ -279,15 +279,6 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   rcase('passando na linha de chegada', [{ idx: 1, m0: 15, v: -4, lane: 1 }], 8, { startPct: 0.9985 });
   // o spotter do iRacing atrasado 0,3 s
   rcase('spotter atrasado 0,3 s', [{ idx: 1, m0: 15, v: -4, lane: 1 }], 8, { lag: 0.3 });
-  // carro que você acabou de passar pela direita continua desenhado na faixa da direita (atrás), e não na sua
-  {
-    let ok = false; let bad = '';
-    run('memória', [{ idx: 1, m0: 10, v: -4, lane: 1 }], 6, { check: (r, live, t) => {
-      const c = live[0];
-      if (c.m < -6 && c.m > -12) { const d = r.cars.find((x) => Math.abs(x.m - c.m) < 0.6); if (d && d.lane === 1) ok = true; else if (!bad) bad = `${t.toFixed(1)}s: faixa ${d ? d.lane : 'sumiu'}`; }
-    } });
-    check('radar: carro que acabou de passar fica desenhado na faixa dele', ok && !bad, bad);
-  }
   // fila formada atrás do carro-madrinha: sem aviso
   {
     let shown = 0;

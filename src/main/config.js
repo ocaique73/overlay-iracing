@@ -11,7 +11,7 @@ const OVERLAYS = {
   relative: { w: 360, h: 250, enabled: true, pos: { anchor: 'bottom-left', dy: -260 },
     options: { outOfCar: false, flag: true, license: true, brand: true } },
   radar: { w: 180, h: 200, enabled: true, pos: { cx: 0.5, cy: 0.25 },
-    options: { outOfCar: false, hideWhenClear: true, hideInQualify: true, distances: true, opacity: 50 } },
+    options: { outOfCar: false, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
   flags: { w: 270, h: 280, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -250 }, options: { outOfCar: false, flagStyle: 'band', flagSide: 'left', warnings: true, incWarnings: true } },
   incidents: { w: 210, h: 160, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -430 }, options: { outOfCar: true, limit: true } },
   session: { w: 270, h: 70, enabled: true, pos: { anchor: 'top-right' },
