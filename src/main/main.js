@@ -266,7 +266,11 @@ function tick() {
       state = builder.build(res.telemetry, res.session, { nowMs: now });
       if (config.data.debugLog) {
         if (!recorder) recorder = new Recorder(logsDir());
-        try { recorder.write(now, res.telemetry, res.session, res.sessionChanged); } catch (e) { console.error(e); }
+        // grava também o que o NOSSO radar mostrou (lados, distância de cada barra, frente/atrás)
+        const rd = state.radar || {};
+        const rnd = (x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x);
+        const radarOut = { l: rd.left, r: rd.right, lm: (rd.leftM || []).map(rnd), rm: (rd.rightM || []).map(rnd), a: rnd(rd.ahead), b: rnd(rd.behind), f: rd.formation ? 1 : 0 };
+        try { recorder.write(now, res.telemetry, res.session, res.sessionChanged, { radar: radarOut }); } catch (e) { console.error(e); }
       } else if (recorder && recorder.active) recorder.stop();
       status = 'connected';
       // só aparece dentro do carro e com o jogo na frente (não no menu do iRacing nem com outro programa aberto)

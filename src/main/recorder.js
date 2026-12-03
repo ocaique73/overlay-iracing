@@ -28,7 +28,8 @@ class Recorder {
     this.out = gz; this.prev = {}; this.n = 0; this.startedAt = Date.now(); this.wroteSession = false;
   }
   stop() { if (this.out) { try { this.out.end(); } catch (e) { /* */ } } this.out = null; }
-  write(nowMs, telemetry, session, sessionChanged) {
+  // extra: o que o overlay calculou nesse momento (ex.: o radar), pra comparar depois com o que o iRacing mandou
+  write(nowMs, telemetry, session, sessionChanged, extra) {
     if (!this.out) this.start();
     if (nowMs - this.startedAt > MAX_MS) { this.stop(); this.start(); }
     if (sessionChanged || !this.wroteSession) { this.out.write(JSON.stringify({ t: nowMs, s: session }) + '\n'); this.wroteSession = true; }
@@ -44,7 +45,9 @@ class Recorder {
       if (this.prev[k] === js) continue;
       this.prev[k] = js; v[k] = x;
     }
-    this.out.write(JSON.stringify({ t: nowMs, v }) + '\n');
+    const line = { t: nowMs, v };
+    if (extra) line.o = extra;
+    this.out.write(JSON.stringify(line) + '\n');
   }
 }
 
