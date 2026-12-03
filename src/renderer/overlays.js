@@ -171,42 +171,51 @@
       const r = s.radar || {};
       const o = ctx.opts;
       const W = ctx.w; const H = ctx.h; const cx = W / 2; const cy = H / 2;
-      const pxm = Math.min(W, H) / 46;
+      const pxm = Math.min(W, H) / 46; // pixels por metro (20 m cabem com folga)
       const carW = Math.max(10, W * 0.07); const carH = carW * 2.3;
       // no quali o radar não aparece (opção, ligada por padrão)
       if (o.hideInQualify !== false && r.qualify && !ctx.edit) { el.innerHTML = ''; return; }
+      const sample = ctx.edit && s.sample;
       const hide = o.hideWhenClear !== false && !r.near && !ctx.edit;
       const alpha = (typeof o.opacity === 'number' ? o.opacity : 50) / 100;
-      const sample = ctx.edit && s.sample;
-      const off = (sample && !r.left && !r.right) ? carH * 0.35 : Math.max(-6, Math.min(6, r.sideOffset || 0)) * pxm;
+      // carros do lado: cada lado segue o SEU carro (m > 0 = mais pra frente = sobe; m < 0 = ficando pra trás = desce)
+      const clampM = (m) => Math.max(-6, Math.min(6, m || 0));
+      const leftM = Array.isArray(r.leftM) && r.leftM.length ? r.leftM : (r.left ? [r.sideOffset || 0] : (sample ? [1.6] : []));
+      const rightM = Array.isArray(r.rightM) && r.rightM.length ? r.rightM : (r.right ? [r.sideOffset || 0] : (sample ? [-2.2] : []));
       const left = r.left || (sample ? 1 : 0); const right = r.right || (sample ? 1 : 0);
-      const behind = r.behind !== null && r.behind !== undefined ? r.behind : (sample ? -8 : null);
-      const ahead = r.ahead;
-      // yOff > 0 = o carro do lado está mais pra frente (sobe); < 0 = ficando pra trás (desce). Igual dos dois lados.
-      const bar = (dir, count, yOff) => {
+      const cars = Array.isArray(r.cars) ? r.cars : (sample ? [{ m: -9, lane: 0 }, { m: 13, lane: 0 }] : []);
+      const bar = (dir, count, m) => {
         if (!count) return '';
         const len = W * (count > 1 ? 0.32 : 0.25);
         const x = dir < 0 ? cx - carW / 2 - 3 - len : cx + carW / 2 + 3;
         const id = dir < 0 ? 'rl' : 'rr';
+        const yOff = clampM(m) * pxm;
         return `<rect x="${x}" y="${cy - carH * 0.5 - yOff}" width="${len}" height="${carH}" rx="${carH * 0.14}" fill="url(#${id})" filter="url(#blurS)"/>`;
       };
-      const half = (m, front) => {
-        if (m === null || m === undefined) return '';
-        const k = Math.max(0.35, 1 - Math.abs(m) / 20);
-        const rx = W * 0.25; const ry = H * 0.2;
-        const y0 = front ? cy - carH / 2 - 3 : cy + carH / 2 + 3;
-        const sweep = front ? 1 : 0;
-        const tip = front ? y0 - ry : y0 + ry;
-        return `<path d="M ${cx - rx} ${y0} A ${rx} ${ry} 0 0 ${sweep} ${cx + rx} ${y0} Z" fill="url(#${front ? 'yf' : 'yb'})" opacity="${k}" filter="url(#blurL)" data-tip="${tip}"/>`;
+      // carros na frente e atrás: desenhados na distância real (e na faixa em que passaram, se acabaram de passar do lado)
+      const laneX = (lane) => cx + lane * (carW + 4);
+      let nearAhead = null; let nearBehind = null;
+      for (const c of cars) {
+        if (c.m > 0 && (nearAhead === null || c.m < nearAhead.m)) nearAhead = c;
+        if (c.m < 0 && (nearBehind === null || c.m > nearBehind.m)) nearBehind = c;
+      }
+      const carBox = (c) => {
+        const y = cy - c.m * pxm;
+        if (y < -carH || y > H + carH) return '';
+        const k = Math.max(0.35, 1 - Math.abs(c.m) / 22); // mais perto = mais forte
+        return `<rect x="${laneX(c.lane) - carW / 2}" y="${y - carH / 2}" width="${carW}" height="${carH}" rx="${carW * 0.22}" fill="#f5c400" opacity="${k}"/>`;
+      };
+      const label = (c) => {
+        if (!c || o.distances === false) return '';
+        const y = cy - c.m * pxm + (c.m > 0 ? -carH / 2 - 4 : carH / 2 + 12);
+        const yy = Math.max(11, Math.min(H - 3, y));
+        return `<text x="${laneX(c.lane) + carW / 2 + 4}" y="${yy}" font-size="11" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.7)" stroke-width="2.5" paint-order="stroke">${Math.round(Math.abs(c.m))} m</text>`;
       };
       const html = `<svg class="radar ${hide ? 'off' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="opacity:${hide ? 0 : alpha}">
         <defs>
           <filter id="blurS" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="${Math.max(1.2, carW * 0.13)}"/></filter>
-          <filter id="blurL" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="${Math.max(2.5, carW * 0.3)}"/></filter>
           <linearGradient id="rl" x1="1" x2="0"><stop offset="0" stop-color="#ff1e1e"/><stop offset="0.55" stop-color="#e60000" stop-opacity="0.85"/><stop offset="1" stop-color="#e60000" stop-opacity="0"/></linearGradient>
           <linearGradient id="rr" x1="0" x2="1"><stop offset="0" stop-color="#ff1e1e"/><stop offset="0.55" stop-color="#e60000" stop-opacity="0.85"/><stop offset="1" stop-color="#e60000" stop-opacity="0"/></linearGradient>
-          <radialGradient id="yb" cx="0.5" cy="0" r="1"><stop offset="0" stop-color="#ffd400" stop-opacity="1"/><stop offset="0.6" stop-color="#f0b400" stop-opacity="0.7"/><stop offset="1" stop-color="#e0a800" stop-opacity="0"/></radialGradient>
-          <radialGradient id="yf" cx="0.5" cy="1" r="1"><stop offset="0" stop-color="#ffd400" stop-opacity="1"/><stop offset="0.6" stop-color="#f0b400" stop-opacity="0.7"/><stop offset="1" stop-color="#e0a800" stop-opacity="0"/></radialGradient>
           <linearGradient id="fadeV" gradientUnits="userSpaceOnUse" x1="0" y1="${H * 0.14}" x2="0" y2="${H * 0.86}">
             <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.9"/>
             <stop offset="0.7" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
@@ -214,13 +223,14 @@
             <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.75"/>
             <stop offset="0.7" stop-color="#fff" stop-opacity="0.75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         </defs>
-        ${half(ahead, true)}${half(behind, false)}
-        ${bar(-1, left, off)}${bar(1, right, off)}
         <line x1="${cx}" y1="${H * 0.14}" x2="${cx}" y2="${H * 0.86}" stroke="url(#fadeV)" stroke-width="1" stroke-dasharray="2 3"/>
         <line x1="${W * 0.2}" y1="${cy}" x2="${W * 0.8}" y2="${cy}" stroke="url(#fadeH)" stroke-width="1" stroke-dasharray="2 3"/>
         <line x1="${W * 0.32}" y1="${cy - carH * 0.32}" x2="${W * 0.68}" y2="${cy - carH * 0.32}" stroke="#fff" stroke-width="1" stroke-dasharray="1 3" stroke-opacity="0.45"/>
         <line x1="${W * 0.32}" y1="${cy + carH * 0.32}" x2="${W * 0.68}" y2="${cy + carH * 0.32}" stroke="#fff" stroke-width="1" stroke-dasharray="1 3" stroke-opacity="0.45"/>
+        ${cars.map(carBox).join('')}
+        ${bar(-1, left, leftM[0])}${bar(1, right, rightM[0])}
         <rect x="${cx - carW / 2}" y="${cy - carH / 2}" width="${carW}" height="${carH}" rx="${carW * 0.22}" fill="#fff" stroke="rgba(0,0,0,0.55)" stroke-width="1"/>
+        ${label(nearAhead)}${label(nearBehind)}
       </svg>`;
       if (el.__html !== html) { el.innerHTML = html; el.__html = html; } // só redesenha quando muda
     },

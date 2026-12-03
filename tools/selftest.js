@@ -259,5 +259,51 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   const rBack = barY(0, 1, -4, 'rr'); const rFront = barY(0, 1, 4, 'rr'); const lBack = barY(1, 0, -4, 'rl'); const lFront = barY(1, 0, 4, 'rl');
   check('radar: carro ficando pra trás desce e o da frente sobe, nos dois lados', rBack > rFront && lBack > lFront && Math.abs(rBack - lBack) < 0.01, `dir ${rBack}/${rFront} esq ${lBack}/${lFront}`);
 }
+// 16) radar com ultrapassagens simuladas (o carro tem faixa de verdade e o spotter é calculado como o do iRacing)
+{
+  const { run } = require('./radartest');
+  const rcase = (name, cars, secs, opts) => { const e = run(name, cars, secs, opts); check('radar: ' + name, e.length === 0, e.slice(0, 2).join(' | ')); };
+  rcase('passando um carro pela direita', [{ idx: 1, m0: 15, v: -4, lane: 1 }], 8);
+  rcase('passando um carro pela esquerda', [{ idx: 1, m0: 15, v: -4, lane: -1 }], 8);
+  rcase('sendo passado pela direita', [{ idx: 1, m0: -15, v: 4, lane: 1 }], 8);
+  rcase('sendo passado pela esquerda', [{ idx: 1, m0: -15, v: 4, lane: -1 }], 8);
+  rcase('ultrapassagem lenta (0,5 m/s) pela direita', [{ idx: 1, m0: 6, v: -0.5, lane: 1 }], 25);
+  // três lado a lado: A está do seu lado esquerdo (quase parado em relação a você) e B passa pela direita
+  rcase('três lado a lado: cada barra segue o seu carro', [{ idx: 1, m0: 1.5, v: -0.15, lane: -1 }, { idx: 2, m0: -12, v: 3, lane: 1 }], 9);
+  // e agora B (direita) fica mais perto de você do que A (esquerda): não pode trocar os lados
+  rcase('três lado a lado: não troca os lados quando o da direita fica mais perto', [{ idx: 1, m0: 3.8, v: 0, lane: -1 }, { idx: 2, m0: -10, v: 2.5, lane: 1 }], 7);
+  rcase('dois carros pela esquerda', [{ idx: 1, m0: 12, v: -3, lane: -1 }, { idx: 2, m0: 17, v: -3, lane: -1 }], 10);
+  // um carro sai do seu lado esquerdo e outro chega na mesma faixa (o spotter continua dizendo "1 à esquerda")
+  rcase('troca de carro do mesmo lado', [{ idx: 1, m0: 1, v: -2, lane: -1 }, { idx: 2, m0: 9, v: -3, lane: -1 }], 8);
+  // ultrapassagem bem em cima da linha de chegada (a fração da volta vira de 0,99 pra 0,00)
+  rcase('passando na linha de chegada', [{ idx: 1, m0: 15, v: -4, lane: 1 }], 8, { startPct: 0.9985 });
+  // o spotter do iRacing atrasado 0,3 s
+  rcase('spotter atrasado 0,3 s', [{ idx: 1, m0: 15, v: -4, lane: 1 }], 8, { lag: 0.3 });
+  // carro que você acabou de passar pela direita continua desenhado na faixa da direita (atrás), e não na sua
+  {
+    let ok = false; let bad = '';
+    run('memória', [{ idx: 1, m0: 10, v: -4, lane: 1 }], 6, { check: (r, live, t) => {
+      const c = live[0];
+      if (c.m < -6 && c.m > -12) { const d = r.cars.find((x) => Math.abs(x.m - c.m) < 0.6); if (d && d.lane === 1) ok = true; else if (!bad) bad = `${t.toFixed(1)}s: faixa ${d ? d.lane : 'sumiu'}`; }
+    } });
+    check('radar: carro que acabou de passar fica desenhado na faixa dele', ok && !bad, bad);
+  }
+  // fila formada atrás do carro-madrinha: sem aviso
+  {
+    let shown = 0;
+    run('formação', [{ idx: 1, m0: 0.5, v: 0, lane: 1 }, { idx: 2, m0: 8, v: 0, lane: 0 }], 3, { paceMode: 1, paceLine: [0, 1, 0, -1, -1, -1], check: (r) => { if (r.near) shown++; } });
+    check('radar: sem aviso com a fila formada atrás do carro-madrinha', shown === 0, `${shown} quadros com aviso`);
+  }
+  // três lado a lado que já começa junto (ninguém estava do lado antes): não chuta, desenha os dois lados no seu carro
+  {
+    let swapped = 0; let both = 0;
+    run('3 juntos', [{ idx: 1, m0: 3, v: -0.2, lane: -1 }, { idx: 2, m0: 3.2, v: -0.2, lane: 1 }], 2, { check: (r, live, t) => {
+      if (t < 0.1) return;
+      if (r.left && r.right) both++;
+      if (r.leftM[0] > 0.1 && Math.abs(r.leftM[0] - live[1].m) < 0.05) swapped++;
+    } });
+    check('radar: três lado a lado "do nada" não troca os lados', swapped === 0 && both > 0, `trocado ${swapped}, os dois lados ${both}`);
+  }
+}
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);

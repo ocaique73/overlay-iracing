@@ -15,6 +15,75 @@
   const ENGINE_PIT_LIMITER = 0x10;
   const RADAR_RANGE_M = 20;
   const RADAR_CLEAR_M = 6.0; // carro (~4,6 m) + folga
+  // Radar: o iRacing não diz a posição lateral dos carros, só o aviso do spotter (carro à esquerda,
+  // à direita, dois à esquerda...) e quanto cada um andou na volta. Mesma base do Marble Trace e do
+  // irDashies; a parte de lembrar o lado de cada carro segue o irDashies (MIT).
+  const RADAR_OVERLAP_M = 5.5; // a menos disso pra frente/trás o carro está sobreposto: é dele que o spotter fala
+  const RADAR_SEARCH_M = 8;    // spotter fala de mais carros do que tem a 5,5 m (dado atrasado): procura até 8 m
+  const RADAR_MEMORY_S = 3;    // o lado aprendido do spotter vale mais 3 s depois que o carro sai do lado
+  const RADAR_KEEP_BONUS_M = 3; // carro que já estava naquele lado ganha essa vantagem na escolha
+  const RADAR_IN_LANE_M = 5;   // carro na mesma faixa não pode estar mais perto que um carro de distância
+
+  function spotterDemand(clr) {
+    switch (clr) {
+      case 2: return { l: 1, r: 0 };
+      case 3: return { l: 0, r: 1 };
+      case 4: return { l: 1, r: 1 };
+      case 5: return { l: 2, r: 0 };
+      case 6: return { l: 0, r: 2 };
+      default: return { l: 0, r: 0 };
+    }
+  }
+
+  // Decide qual carro é o "da esquerda" e qual é o "da direita", e lembra disso por alguns segundos.
+  // cars: [{ idx, m }] com m em metros (+ = na frente). Devolve Map idx -> { side: -1 | 1, guess }.
+  class RadarLanes {
+    constructor() { this.mem = new Map(); this.t = -1; }
+    reset() { this.mem.clear(); this.t = -1; }
+    sideOf(idx, time) {
+      const r = this.mem.get(idx);
+      return r && time - r.at <= RADAR_MEMORY_S ? r.side : 0;
+    }
+    update(time, cars, clr) {
+      if (this.t >= 0 && time < this.t - 1) this.reset(); // sessão nova / replay voltou
+      this.t = time;
+      for (const [idx, r] of this.mem) if (time - r.at > RADAR_MEMORY_S) this.mem.delete(idx);
+      const out = new Map();
+      const d = spotterDemand(clr);
+      const want = d.l + d.r;
+      if (!want) return out;
+      let cand = cars.filter((c) => Math.abs(c.m) <= RADAR_OVERLAP_M);
+      if (cand.length < want) cand = cars.filter((c) => Math.abs(c.m) <= RADAR_SEARCH_M);
+      const taken = new Set();
+      // nota de cada carro pra um lado: distância, com vantagem pra quem já estava desse lado e
+      // desvantagem grande pra quem estava do outro lado
+      const score = (c, side) => {
+        const was = this.sideOf(c.idx, time);
+        return Math.abs(c.m) - (was === side ? RADAR_KEEP_BONUS_M : 0) + (was === -side ? 100 : 0);
+      };
+      const pick = (count, side) => cand.filter((c) => !taken.has(c.idx))
+        .sort((a, b) => score(a, side) - score(b, side) || Math.abs(a.m) - Math.abs(b.m) || a.idx - b.idx)
+        .slice(0, count);
+      const knownL = cand.some((c) => this.sideOf(c.idx, time) === -1);
+      const knownR = cand.some((c) => this.sideOf(c.idx, time) === 1);
+      if (d.l && d.r && !knownL && !knownR) {
+        // três lado a lado sem saber quem é quem (não veio de dois lado a lado): não chuta o lado.
+        // Desenha os dois lados na altura do seu carro e não guarda nada.
+        for (const c of cand.slice().sort((a, b) => Math.abs(a.m) - Math.abs(b.m)).slice(0, 2)) out.set(c.idx, { side: 0, guess: true });
+        return out;
+      }
+      // o lado que já tem carro conhecido escolhe primeiro (no três lado a lado é ele que segura a ordem)
+      const order = (d.l && d.r && knownR && !knownL) ? [[d.r, 1], [d.l, -1]] : [[d.l, -1], [d.r, 1]];
+      for (const [count, side] of order) {
+        for (const c of pick(count, side)) {
+          taken.add(c.idx);
+          out.set(c.idx, { side, guess: false });
+          this.mem.set(c.idx, { side, at: time });
+        }
+      }
+      return out;
+    }
+  }
 
   function num(v, d = 0) { return (typeof v === 'number' && isFinite(v)) ? v : d; }
   function arr(v) { return Array.isArray(v) ? v : []; }
@@ -491,36 +560,64 @@
 
       // ---------- radar ----------
       const clr = num(t.CarLeftRight, 0);
-      const radar = { left: 0, right: 0, ahead: null, behind: null, sideOffset: 0 };
-      if (clr === 2) radar.left = 1; else if (clr === 3) radar.right = 1;
-      else if (clr === 4) { radar.left = 1; radar.right = 1; } else if (clr === 5) radar.left = 2; else if (clr === 6) radar.right = 2;
+      const radar = { left: 0, right: 0, ahead: null, behind: null, sideOffset: 0, leftM: [], rightM: [], cars: [], formation: false };
+      const dem = spotterDemand(clr);
+      radar.left = dem.l; radar.right = dem.r;
       // quali solo (Lone Qualify): os outros carros são fantasmas, não existem na pista
       const ghosts = /lone/i.test(sessionType);
-      if (player && player.pct >= 0 && !player.onPit && !ghosts) {
-        let nearestSide = null;
+      // largada/relargada com a fila formada atrás do carro-madrinha: ninguém está disputando, sem aviso
+      const paceMode = num(t.PaceMode, 4);
+      const myPaceLine = player ? num(arr(t.CarIdxPaceLine)[playerIdx], -1) : -1;
+      radar.formation = paceMode >= 0 && paceMode <= 3 && myPaceLine >= 0;
+      const lanes = this.radarLanes || (this.radarLanes = new RadarLanes());
+      if (player && player.pct >= 0 && !player.onPit && !ghosts && trackLen > 0) {
+        const near = [];
         for (const d of drivers) {
           if (d.isPlayer || d.pct < 0 || d.onPit || !d.inWorld) continue;
           let rel = d.pct - player.pct;
           if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
           const m = rel * trackLen;
-          if (Math.abs(m) > RADAR_RANGE_M) continue;
+          if (Math.abs(m) <= Math.max(RADAR_RANGE_M, RADAR_SEARCH_M)) near.push({ idx: d.idx, m });
+        }
+        const sides = lanes.update(sessionTime, near, clr);
+        const closest = near.reduce((b, c) => (b === null || Math.abs(c.m) < b ? Math.abs(c.m) : b), null);
+        // o spotter do iRacing às vezes demora pra "limpar": se não tem nenhum carro a menos de um carro
+        // de distância (pra frente ou pra trás), o lado já está livre
+        const stale = (radar.left || radar.right) && (closest === null || closest > RADAR_CLEAR_M);
+        if (stale) { radar.left = 0; radar.right = 0; }
+        let guessed = false;
+        for (const c of near) {
+          const sd = stale ? null : sides.get(c.idx);
+          if (sd) {
+            if (sd.guess) { guessed = true; continue; } // três lado a lado ainda sem saber quem é quem
+            (sd.side < 0 ? radar.leftM : radar.rightM).push(c.m);
+            continue;
+          }
+          if (Math.abs(c.m) > RADAR_RANGE_M) continue;
+          // carro fora do lado: na faixa lembrada (acabou de passar pela esquerda = continua desenhado à esquerda)
+          const lane = lanes.sideOf(c.idx, sessionTime);
+          let m = c.m;
+          // sem aviso do spotter, um carro "sobreposto" é ruído da posição na pista: fica a um carro de distância
+          if (lane === 0 && Math.abs(m) < RADAR_IN_LANE_M) m = m >= 0 ? RADAR_IN_LANE_M : -RADAR_IN_LANE_M;
+          radar.cars.push({ m, lane });
           if (m >= 4.5 && (radar.ahead === null || m < radar.ahead)) radar.ahead = m;
           if (m <= -4.5 && (radar.behind === null || m > radar.behind)) radar.behind = m;
-          if (Math.abs(m) < 6 && (nearestSide === null || Math.abs(m) < Math.abs(nearestSide))) nearestSide = m;
         }
-        if (nearestSide !== null) radar.sideOffset = nearestSide;
-        // o spotter do iRacing demora pra "limpar" depois que o carro já passou. Se não tem nenhum carro
-        // a menos de um carro de distância (pra frente ou pra trás), o lado já está livre.
-        let closest = null;
-        for (const d of drivers) {
-          if (d.isPlayer || d.pct < 0 || d.onPit || !d.inWorld) continue;
-          let rel = d.pct - player.pct; if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
-          const m = Math.abs(rel * trackLen);
-          if (closest === null || m < closest) closest = m;
-        }
-        if ((radar.left || radar.right) && trackLen > 0 && (closest === null || closest > RADAR_CLEAR_M)) { radar.left = 0; radar.right = 0; }
+        if (guessed) { radar.leftM = [0]; radar.rightM = [0]; }
+        // o mais perto de cada lado primeiro
+        radar.leftM.sort((a, b) => Math.abs(a) - Math.abs(b)); radar.rightM.sort((a, b) => Math.abs(a) - Math.abs(b));
+        // spotter avisou mas não deu pra saber a distância (dado atrasado): desenha do lado, na altura do seu carro
+        if (radar.left && !radar.leftM.length) radar.leftM.push(0);
+        if (radar.right && !radar.rightM.length) radar.rightM.push(0);
+        radar.left = radar.left ? Math.max(radar.left, Math.min(2, radar.leftM.length)) : 0;
+        radar.right = radar.right ? Math.max(radar.right, Math.min(2, radar.rightM.length)) : 0;
+        radar.sideOffset = radar.leftM.length ? radar.leftM[0] : radar.rightM.length ? radar.rightM[0] : 0;
+      } else {
+        lanes.update(sessionTime, [], 0);
+        radar.left = 0; radar.right = 0;
       }
-      radar.near = !!(radar.left || radar.right || radar.ahead !== null || radar.behind !== null);
+      if (radar.formation) { radar.left = 0; radar.right = 0; radar.leftM = []; radar.rightM = []; radar.cars = []; radar.ahead = null; radar.behind = null; }
+      radar.near = !!(radar.left || radar.right || radar.cars.length);
       radar.qualify = /qual/i.test(sessionType);
 
       // ---------- bandeiras ----------
@@ -1149,5 +1246,5 @@
     };
   }
 
-  return { StateBuilder, FLAG, parseTrackLengthM, shortLicense, sofOf, profileKeyOf, tireProfileOf };
+  return { StateBuilder, RadarLanes, FLAG, parseTrackLengthM, shortLicense, sofOf, profileKeyOf, tireProfileOf };
 }));

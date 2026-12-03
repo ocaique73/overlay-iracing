@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const KEEP = /^(CarIdx(LapDistPct|Lap|LapCompleted|Position|ClassPosition|LastLapTime|BestLapTime|OnPitRoad|TrackSurface|EstTime|TireCompound|P2P_Count|FastRepairsUsed|SessionFlags)|Lap[A-Za-z_]*|Session[A-Za-z]*|Player[A-Za-z]*|CarLeftRight|OnPitRoad|IsOnTrack|IsReplayPlaying|IsOnTrackCar|Fuel[A-Za-z]*|Track[A-Za-z]*|AirTemp|Speed|Gear|RPM|EngineWarnings|FrameRate|[LR][FR](temp|wear)[CLMR]+|PitSvFlags|SteeringWheel[A-Za-z_]*|SteeringWheelAngle)$/; // volante: força, clipping (limiter) pra medir o FFB
+const KEEP = /^(CarIdx(PaceLine|PaceRow|LapDistPct|Lap|LapCompleted|Position|ClassPosition|LastLapTime|BestLapTime|OnPitRoad|TrackSurface|EstTime|TireCompound|P2P_Count|FastRepairsUsed|SessionFlags)|Lap[A-Za-z_]*|Session[A-Za-z]*|Player[A-Za-z]*|CarLeftRight|OnPitRoad|IsOnTrack|IsReplayPlaying|IsOnTrackCar|Fuel[A-Za-z]*|Track[A-Za-z]*|AirTemp|Speed|Gear|RPM|EngineWarnings|FrameRate|[LR][FR](temp|wear)[CLMR]+|PitSvFlags|PaceMode|CarIdxPaceLine|CarIdxPaceRow|SteeringWheel[A-Za-z_]*|SteeringWheelAngle)$/; // volante: força, clipping (limiter) pra medir o FFB
 const MAX_FILES = 8;
 const MAX_MS = 3 * 3600 * 1000;
 

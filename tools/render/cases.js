@@ -68,6 +68,11 @@
   add('Radar: carro à DIREITA mais pra frente (+4 m)', 'radar', 180, 200, rad(0, 1, 4));
   add('Radar: carro à ESQUERDA ficando pra trás (−4 m)', 'radar', 180, 200, rad(1, 0, -4));
   add('Radar: carro à ESQUERDA mais pra frente (+4 m)', 'radar', 180, 200, rad(1, 0, 4));
+  const rad2 = (o) => Object.assign({}, race, { radar: Object.assign({ left: 0, right: 0, leftM: [], rightM: [], cars: [], near: true }, o) });
+  add('Radar: 3 lado a lado (esq. +2 m, dir. −3 m)', 'radar', 180, 200, rad2({ left: 1, right: 1, leftM: [2], rightM: [-3] }));
+  add('Radar: carro atrás a 8 m e na frente a 14 m', 'radar', 180, 200, rad2({ cars: [{ m: -8, lane: 0 }, { m: 14, lane: 0 }] }));
+  add('Radar: acabou de passar pela direita (atrás, faixa direita)', 'radar', 180, 200, rad2({ cars: [{ m: -7, lane: 1 }] }));
+  add('Radar: dois pela esquerda + um atrás', 'radar', 180, 200, rad2({ left: 2, leftM: [1, 4], cars: [{ m: -11, lane: 0 }] }));
   add('Radar', 'radar', 180, 200, race);
 
   const errors = [];
