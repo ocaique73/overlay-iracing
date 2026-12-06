@@ -41,11 +41,32 @@
   }
 
   // pneu em uso: letra do composto (S seco, M médio, H duro, W chuva…), azul quando é de chuva
+  // cor da categoria um pouco mais viva (as do iRacing vêm meio pastel), sem virar "colorido demais"
+  const vividCache = {};
+  function vivid(hex) {
+    if (vividCache[hex]) return vividCache[hex];
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return hex;
+    const n = parseInt(m[1], 16); let r = (n >> 16 & 255) / 255; let g = (n >> 8 & 255) / 255; let b = (n & 255) / 255;
+    const mx = Math.max(r, g, b); const mn = Math.min(r, g, b); let h = 0; let sat = 0; let l = (mx + mn) / 2;
+    if (mx !== mn) {
+      const d = mx - mn; sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6;
+    }
+    if (sat > 0.05) sat = Math.min(1, sat * 1.25 + 0.08); // só satura o que já é colorido (branco/cinza ficam)
+    l = Math.min(0.62, Math.max(0.42, l));
+    const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat; const pp = 2 * l - q;
+    const f = (tt) => { if (tt < 0) tt += 1; if (tt > 1) tt -= 1; return tt < 1 / 6 ? pp + (q - pp) * 6 * tt : tt < 1 / 2 ? q : tt < 2 / 3 ? pp + (q - pp) * (2 / 3 - tt) * 6 : pp; };
+    const out = sat > 0.05 ? '#' + [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('') : hex;
+    vividCache[hex] = out; return out;
+  }
+
   function tireCell(d) {
     if (d.tire < 0) return '<span></span>';
     const n = (d.tireName || '').toLowerCase();
     const wet = /wet|rain|chuva|inter/.test(n);
-    const letter = n ? n[0].toUpperCase() : String(d.tire);
+    // pneu de chuva = W azul; seco = letra do composto (S macio, M médio, H duro) ou D (seco)
+    const letter = wet ? 'W' : /soft/.test(n) ? 'S' : /med/.test(n) ? 'M' : /hard/.test(n) ? 'H' : n ? 'D' : String(d.tire);
     return `<span class="tcmp ${wet ? 'wet' : ''}" title="${esc(d.tireName || '')}">${esc(letter)}</span>`;
   }
 
@@ -92,8 +113,13 @@
         blocks.push({ cls: s.classes[0], rows: pickSingle(s.classes[0].drivers, rows) });
       }
 
-      el.innerHTML = `<div class="st">${blocks.map(({ cls, rows }) => {
-        const head = `<div class="st-chead"><span class="tag" style="background:${cls.color}">${esc(cls.name || '')}</span>
+      // topo: total de carros de cada categoria
+      const totals = o.classTotals !== false && s.classes.length > 1
+        ? `<div class="st-totals">${s.classes.map((c) => `<span class="tt-c"><i style="background:${vivid(c.color)}"></i>${esc(c.name || '')} <b>${c.drivers.length}</b></span>`).join('')}<span class="tt-all">${esc(ctx.t.total || 'Total')} <b>${s.classes.reduce((a, c) => a + c.drivers.length, 0)}</b></span></div>` : '';
+      el.innerHTML = `<div class="st">${totals}${blocks.map(({ cls, rows }) => {
+        const cc = vivid(cls.color);
+        const head = `<div class="st-chead"><span class="tag" style="background:${cc}">${esc(cls.name || '')}</span>
+          <span class="cnt">${cls.drivers.length} ${esc(ctx.t.cars || 'carros')}</span>
           <span class="sof">SoF ${cls.sof ? (cls.sof / 1000).toFixed(1) + 'k' : '-'}</span></div>`;
         let prevPos = 0;
         const body = rows.map((d) => {
@@ -107,7 +133,7 @@
           }).join('') : '';
           return `<div class="st-row${d.isPlayer ? ' me' : ''}${sep}" style="${grid}">
             <span class="pos">${d.pos}</span>
-            <span class="stripe" style="background:${cls.color}"></span>
+            <span class="stripe" style="background:${cc}"></span>
             <div class="name">${o.flag !== false ? flagImg(d.flair) : ''}<span class="n">${esc(shortName(d.name, 20))}</span>${d.onPit ? '<span class="pit">PIT</span>' : ''}</div>
             ${o.brand !== false ? `<div>${brandBadge(d.carName)}</div>` : ''}
             ${o.license ? `<div>${licBadge(d.licClass, d.licSr)}</div>` : ''}
@@ -637,11 +663,43 @@
 
   // ======================= LOG DE VOLTAS =======================
   // Esticar pro lado mostra os setores de cada volta logo depois do tempo da volta.
+  // ---- clima resumido (fica no topo do log de voltas) ----
+  const WX_ICON = {
+    sun: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2" fill="#ffc83d"/><g stroke="#ffc83d" stroke-width="1.5" stroke-linecap="round"><path d="M8 1.2v1.8M8 13v1.8M1.2 8H3M13 8h1.8M3.2 3.2l1.2 1.2M11.6 11.6l1.2 1.2M3.2 12.8l1.2-1.2M11.6 4.4l1.2-1.2"/></g></svg>',
+    part: '<svg viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.8" fill="#ffc83d"/><path d="M5 13.5h7.2a2.6 2.6 0 0 0 .2-5.2A3.6 3.6 0 0 0 5.6 9.2 2.2 2.2 0 0 0 5 13.5z" fill="#cfd5de"/></svg>',
+    cloud: '<svg viewBox="0 0 16 16"><path d="M4.2 12.5h8a3 3 0 0 0 .3-6A4.2 4.2 0 0 0 4.6 7.6a2.5 2.5 0 0 0-.4 4.9z" fill="#aeb6c2"/></svg>',
+    rain: '<svg viewBox="0 0 16 16"><path d="M4.2 9.5h8a3 3 0 0 0 .3-6A4.2 4.2 0 0 0 4.6 4.6a2.5 2.5 0 0 0-.4 4.9z" fill="#9aa3b0"/><g stroke="#4aa3ff" stroke-width="1.5" stroke-linecap="round"><path d="M5.5 11.2l-.8 2.2M8.5 11.2l-.8 2.2M11.5 11.2l-.8 2.2"/></g></svg>',
+    drop: '<svg viewBox="0 0 16 16"><path d="M8 1.8C6 5 4.2 7.2 4.2 9.7a3.8 3.8 0 0 0 7.6 0C11.8 7.2 10 5 8 1.8z" fill="FILL"/></svg>',
+    temp: '<svg viewBox="0 0 16 16"><path d="M6.6 9.6V3a1.4 1.4 0 0 1 2.8 0v6.6a3 3 0 1 1-2.8 0z" fill="none" stroke="#cfd5de" stroke-width="1.3"/><circle cx="8" cy="12.2" r="1.6" fill="#ff7a59"/></svg>',
+  };
+  function weatherStrip(w, t) {
+    if (!w) return '';
+    const tx = t.wx || {};
+    const raining = w.precip >= 0.02;
+    const sky = raining ? 'rain' : w.skies <= 0 ? 'sun' : w.skies === 1 ? 'part' : 'cloud';
+    const arrow = w.trend > 0 ? `<b class="wx-up" title="${esc(tx.up || '')}">▲</b>` : w.trend < 0 ? `<b class="wx-dn" title="${esc(tx.down || '')}">▼</b>` : '';
+    const rainTxt = raining ? `${tx.rain || 'Chuva'} ${Math.round(w.precip * 100)}%` : (tx.dry || 'Sem chuva');
+    const wl = Math.max(0, Math.min(7, w.wetness | 0));
+    const dropFill = wl <= 1 ? '#6b7380' : wl <= 3 ? '#7fb8ff' : wl <= 5 ? '#3d93ff' : '#1f6fff';
+    const wetTxt = (tx.wet || [])[wl] || '';
+    const temps = `${w.air ? Math.round(w.air) + '°' : '-'}<small>/</small>${w.track ? Math.round(w.track) + '°' : '-'}`;
+    let extra = '';
+    if (w.tireTip) extra = `<div class="wx-tip ${w.tireTip}">${esc(tx[w.tireTip] || '')}</div>`;
+    else if (w.declaredWet) extra = `<div class="wx-tip decl">${esc(tx.declared || '')}</div>`;
+    return `<div class="wx">
+      <span class="wx-i">${WX_ICON[sky]}${esc(rainTxt)}${arrow}</span>
+      <span class="wx-i${wl >= 4 ? ' wet' : ''}">${WX_ICON.drop.replace('FILL', dropFill)}${esc(wetTxt)}</span>
+      <span class="wx-i wx-t" title="${esc((tx.air || '') + ' / ' + (tx.track || ''))}">${WX_ICON.temp}${temps}</span>
+    </div>${extra}`;
+  }
+
   const laplog = {
-    rows: (ctx) => Math.max(1, Math.floor((ctx.h - 24) / 25)),
+    rows: (ctx) => Math.max(1, Math.floor((ctx.h - 24 - (ctx.opts && ctx.opts.weather !== false ? 24 : 0)) / 25)),
     render(el, s, ctx) {
       const t = ctx.t; const L = s.laps || { list: [], best: -1 };
-      const n = Math.max(1, Math.floor((ctx.h - 24) / 25));
+      const wxOn = ctx.opts.weather !== false && s.weather;
+      const wxH = wxOn ? 24 + (s.weather.tireTip || s.weather.declaredWet ? 20 : 0) : 0;
+      const n = Math.max(1, Math.floor((ctx.h - 24 - wxH) / 25));
       const rows = L.list.slice(-n).reverse(); // a última volta fica em cima
       const nSec = s.sectorsCount || 3;
       const showSec = ctx.w >= (ctx.opts.trackTemp !== false ? 280 : 230) + nSec * 56;
@@ -654,7 +712,7 @@
       const clsSec = myCls.sessionBestSectors || [];
       const cols = `grid-template-columns:40px 78px ${showSec ? `repeat(${nSec}, 52px) ` : ''}1fr${showTemp ? ' 46px' : ''}`;
       const secHead = showSec ? Array.from({ length: nSec }, (_, i) => `<span>S${i + 1}</span>`).join('') : '';
-      el.innerHTML = `<div class="log">
+      el.innerHTML = `<div class="log">${wxOn ? weatherStrip(s.weather, t) : ''}
         <div class="head" style="${cols}"><span>${t.laplog.lap}</span><span>${t.laplog.time}</span>${secHead}<span>${t.laplog.toBest}</span>${showTemp ? `<span>${t.laplog.temp}</span>` : ''}</div>
         ${rows.map((l) => {
           const dlt = L.best > 0 && l.time > 0 ? l.time - L.best : null;
@@ -724,5 +782,52 @@
     },
   };
 
-  root.Overlays = { standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
+  // ======================= MENU DE BOX =======================
+  // Abre com a tecla escolhida no painel; ↑↓ escolhe a linha, ←→ muda. Some sozinho depois de 12 s parado.
+  const SAMPLE_PM = { open: true, sel: 0, rows: ['fuel', 'fuelNeed', 'tires', 'compound', 'fr', 'ws', 'tc'], vals: { fuel: 24, fuelNeed: 31, tires: 'all', compound: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
+  const pitmenu = {
+    render(el, s, ctx) {
+      const pm = s.pitMenu && s.pitMenu.open ? s.pitMenu : (ctx.edit ? SAMPLE_PM : null);
+      if (!pm) { el.innerHTML = ''; return; }
+      const t = ctx.t.pm || {}; const f = s.fuel || {}; const sv = (s.pit && s.pit.service) || {};
+      const tires = sv.tires && sv.tires.length ? sv.tires : [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }];
+      const cmpName = (idx) => { const x = tires.find((y) => y.idx === idx); const n = x ? x.name : String(idx); return /wet|rain/i.test(n) ? (t.wet || 'Chuva') : /^(dry|allpurpose)$/i.test(n) ? (t.dry || 'Seco') : n; };
+      const yn = (v) => (v ? `<b class="on">${esc(t.yes || 'Sim')}</b>` : `<b class="off">${esc(t.no || 'Não')}</b>`);
+      const L1 = (v) => (v === null || v === undefined || v < 0 ? '-' : v.toFixed(1));
+      const row = (id) => {
+        const v = pm.vals[id];
+        let val = ''; let sub = '';
+        switch (id) {
+          case 'fuel':
+            val = v > 0 ? `+${v} L` : `<b class="off">0 L</b>`;
+            sub = f.perLap > 0 ? `${L1(f.level)} L · ${L1(f.perLap)} L${esc(t.perLap || '/volta')} · ${f.lapsLeft >= 0 ? f.lapsLeft.toFixed(1) : '-'} ${esc(t.laps || 'voltas')}` : `${L1(f.level)} L`;
+            break;
+          case 'fuelNeed':
+            val = v === null || v === undefined ? '-' : v > 0 ? `+${v} L` : '✓';
+            sub = v === null || v === undefined ? esc(t.noFuelData || '') : v > 0 ? `${f.lapsToGo >= 0 ? f.lapsToGo.toFixed(1) + ' ' + esc(t.laps || 'voltas') + ' · ' : ''}${esc(t.margin || '')}` : esc(t.enough || '');
+            break;
+          case 'tires': val = esc(t[v] || v); break;
+          case 'compound': val = esc(cmpName(v)); break;
+          case 'fr': val = yn(v); if (sv.frAvail > 0) sub = `${esc(t.avail || '')} ${sv.frAvail}`; break;
+          case 'ws': val = yn(v); break;
+          case 'tc': val = typeof v === 'number' ? String(Math.round(v)) : '-'; if (!pm.tcKeys) sub = esc(t.tcKeys || ''); break;
+          default: break;
+        }
+        const i = pm.rows.indexOf(id);
+        const pend = (pm.pending || []).includes(id === 'fuelNeed' ? 'fuel' : id);
+        return `<div class="pm-row${i === pm.sel ? ' sel' : ''}${id === 'tc' && !pm.tcKeys ? ' ro' : ''}">
+          <span class="pm-l">${esc(t[id] || id)}</span>
+          <span class="pm-v"><i>‹</i><span class="${pend ? 'pend' : ''}">${val}</span><i>›</i></span>
+          ${sub ? `<span class="pm-s">${sub}</span>` : ''}
+        </div>`;
+      };
+      const key = ctx.opts.hotkey || 'Ctrl+Shift+P';
+      el.innerHTML = `<div class="pm">
+        <div class="pm-h"><b>${esc(t.title || 'BOX')}</b><span>${esc(t.hint || '')} · ${esc(key)} ${esc(t.close || '')}</span></div>
+        ${pm.rows.map(row).join('')}
+      </div>`;
+    },
+  };
+
+  root.Overlays = { pitmenu, standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
 }(typeof self !== 'undefined' ? self : this));

@@ -15,6 +15,8 @@ const { IRacingReader, foregroundTitle } = require('./irsdk');
 const { StateBuilder } = require('../shared/state');
 const { Demo } = require('../shared/demo');
 const { Recorder } = require('./recorder');
+const { PitMenu } = require('./pitmenu');
+const winsend = require('./winsend');
 let recorder = null;
 const logsDir = () => path.join(app.getPath('documents'), 'Overlay iRacing', 'logs');
 
@@ -220,7 +222,57 @@ function panelPayload() {
 let lastTick = Date.now();
 let wasConnected = false;
 let tickN = 0;
-const FAST = new Set(['delta', 'panel', 'pitlimiter', 'sectors', 'tires']);
+const FAST = new Set(['delta', 'panel', 'pitlimiter', 'sectors', 'tires', 'pitmenu']);
+
+// ---------- menu de box ----------
+// Comandos só vão pro iRacing de verdade (nunca no modo demonstração).
+let realConnected = false;
+const pitMenu = new PitMenu(
+  (cmd, v) => (realConnected && !config.data.demo ? winsend.pitCommand(cmd, v) : false),
+  (k) => (realConnected && !config.data.demo ? winsend.pressKey(k) : false),
+);
+let pmHotkey = null; let pmNavOn = false; let pmSig = '';
+const NAV = { arrows: ['Up', 'Down', 'Left', 'Right'], numpad: ['num8', 'num2', 'num4', 'num6'] };
+function pitMenuPush() {
+  const w = windows.pitmenu;
+  if (w && !w.isDestroyed() && lastState) w.webContents.send('state', { ...lastState, pitMenu: pitMenu.view() });
+}
+function pitMenuNav(on, keysName) {
+  const keys = NAV[keysName] || NAV.arrows;
+  if (on === pmNavOn) return;
+  pmNavOn = on;
+  if (on) {
+    const now = () => Date.now();
+    const acts = [() => pitMenu.move(-1, now()), () => pitMenu.move(1, now()), () => pitMenu.change(-1, now()), () => pitMenu.change(1, now())];
+    keys.forEach((k, i) => { try { globalShortcut.register(k, () => { acts[i](); pitMenuPush(); }); } catch (e) { /* tecla ocupada */ } });
+    pmNavKeys = keys;
+  } else {
+    for (const k of pmNavKeys) { try { globalShortcut.unregister(k); } catch (e) { /* */ } }
+    pmNavKeys = [];
+  }
+}
+let pmNavKeys = [];
+// liga/desliga as teclas conforme o painel e se o jogo está aberto (não segura a tecla à toa no Windows)
+function pitMenuKeys(active) {
+  const o = config.overlay('pitmenu') || {};
+  const opts = o.options || {};
+  pitMenu.setOptions(opts);
+  const want = active && o.enabled ? (opts.hotkey || 'Ctrl+Shift+P') : null;
+  const sig = `${want}|${opts.keys}`;
+  if (sig !== pmSig) {
+    pmSig = sig;
+    if (pmHotkey) { try { globalShortcut.unregister(pmHotkey); } catch (e) { /* */ } pmHotkey = null; }
+    pitMenuNav(false);
+    pitMenu.close();
+    if (want) {
+      try {
+        if (globalShortcut.register(want, () => { pitMenu.toggle(Date.now()); pitMenuPush(); })) pmHotkey = want;
+      } catch (e) { pmHotkey = null; }
+    }
+  }
+  // as setas só ficam presas enquanto o menu está aberto
+  pitMenuNav(!!(pmHotkey && pitMenu.open), opts.keys);
+}
 let fgCheckedAt = 0; let gameInFront = true;
 function isGameInFront() {
   const title = foregroundTitle();
@@ -293,6 +345,12 @@ function tick() {
     }
   }
   state.editMode = !config.data.locked;
+  realConnected = status === 'connected';
+  // fora do jogo (outro programa na frente) o menu fecha e as teclas voltam pro Windows
+  const pmOk = state.connected !== false && !state.sample && !state.hidden && !state.outOfCar;
+  pitMenu.update(pmOk ? state : null, now);
+  pitMenuKeys(pmOk && (status === 'connected' || status === 'demo'));
+  state.pitMenu = pitMenu.view();
   lastState = state;
   sendPreview(state, now);
   updateProfile();

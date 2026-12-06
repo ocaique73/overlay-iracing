@@ -187,6 +187,7 @@
 
     reset() {
       this.cars = {}; // por carIdx: rastreio de setores e volta
+      this.wxHist = [];
       this.sessionNum = -1;
       this.laps = [];
       this.playerLapsDone = -1;
@@ -688,6 +689,42 @@
       const limitRaw = (s.WeekendInfo && s.WeekendInfo.WeekendOptions && s.WeekendInfo.WeekendOptions.IncidentLimit) || '';
       const incidentLimit = /^\d+$/.test(String(limitRaw)) ? parseInt(limitRaw, 10) : 0;
       const trackTemp = num(t.TrackTempCrew, num(t.TrackTemp, 0));
+
+      // ---------- clima ----------
+      // O iRacing NÃO manda a previsão (a "caixa preta" do F11) pro SDK: só as condições de agora.
+      // A tendência (chovendo mais / secando) a gente tira do histórico dos últimos minutos.
+      const wk = weekend;
+      const precip = Math.max(0, num(t.Precipitation, -1)); // 0..1 na linha de chegada
+      const wetness = num(t.TrackWetness, 0); // 1 seca … 7 muito molhada (0 = desconhecido)
+      const wh = this.wxHist || (this.wxHist = []);
+      if (wh.length && sessionTime < wh[wh.length - 1].t - 1) wh.length = 0; // sessão nova
+      if (!wh.length || sessionTime - wh[wh.length - 1].t >= 10) { wh.push({ t: sessionTime, p: precip, w: wetness }); if (wh.length > 40) wh.shift(); }
+      const old = wh.find((e) => sessionTime - e.t <= 300) || wh[0];
+      let trend = 0; // +1 piorando (mais chuva/molhando), −1 melhorando (secando)
+      if (old && sessionTime - old.t >= 60) {
+        if (wetness > old.w || precip - old.p > 0.05) trend = 1;
+        else if (wetness < old.w || old.p - precip > 0.05) trend = -1;
+      }
+      const startChance = parseInt(String(wk.TrackPrecipitation || '').replace(/[^\d]/g, ''), 10);
+      const myTireIdx = num(t.PlayerTireCompound, player ? num(arr(t.CarIdxTireCompound)[playerIdx], -1) : -1);
+      const myTireName = String((((s.DriverInfo || {}).DriverTires || []).find((x) => num(x.TireIndex, -2) === myTireIdx) || {}).TireCompoundType || '');
+      const hasWetTire = ((s.DriverInfo || {}).DriverTires || []).some((x) => /wet|rain/i.test(String(x.TireCompoundType || '')));
+      const onWet = /wet|rain/i.test(myTireName);
+      let tireTip = null; // só faz sentido em carro que tem pneu de chuva
+      if (hasWetTire && myTireIdx >= 0) {
+        if (!onWet && (wetness >= 4 || t.WeatherDeclaredWet)) tireTip = 'wantWet';
+        else if (onWet && wetness > 0 && wetness <= 2 && !t.WeatherDeclaredWet && trend <= 0) tireTip = 'wantDry';
+      }
+      const weather = {
+        precip, wetness, trend, declaredWet: !!t.WeatherDeclaredWet,
+        skies: num(t.Skies, -1), // 0 limpo, 1 parcial, 2 quase nublado, 3 nublado
+        air: num(t.AirTemp, 0), track: trackTemp,
+        windKmh: num(t.WindVel, -1) >= 0 ? num(t.WindVel, 0) * 3.6 : -1,
+        humidity: num(t.RelativeHumidity, -1),
+        dynamic: /dynamic|realistic|forecast/i.test(String(wk.TrackSkies || '') + String(wk.TrackWeatherType || '')),
+        startChance: Number.isFinite(startChance) ? startChance : -1,
+        tireTip, onWet,
+      };
       const playerLapsDone = num(t.LapCompleted, player ? player.lapsDone : 0);
       const lastNow = num(t.LapLastLapTime, -1);
       const fuel = num(t.FuelLevel, -1);
@@ -941,7 +978,14 @@
 
       // ---------- pit ----------
       const pitLimitKmh = parsePitLimit(weekend.TrackPitSpeedLimit);
-      const pit = { limiter: panel.pitLimiter, onPitRoad, speedKmh: panel.speedKmh, limitKmh: pitLimitKmh };
+      // o que está pedido pro próximo pit (o menu de box mostra e muda isso)
+      const drvTires = ((s.DriverInfo || {}).DriverTires || []).map((x) => ({ idx: num(x.TireIndex, -1), name: String(x.TireCompoundType || '') })).filter((x) => x.idx >= 0);
+      const service = t.PitSvFlags === undefined ? null : {
+        flags: num(t.PitSvFlags, 0), fuel: num(t.PitSvFuel, 0), compound: num(t.PitSvTireCompound, myTireIdx),
+        tires: drvTires, frAvail: num(t.FastRepairAvailable, -1),
+        tc: typeof t.dcTractionControl === 'number' ? t.dcTractionControl : null,
+      };
+      const pit = { limiter: panel.pitLimiter, onPitRoad, speedKmh: panel.speedKmh, limitKmh: pitLimitKmh, service };
 
       // ---------- setores ao vivo do jogador ----------
       const live = pcar ? (pcar.secInfo || []).slice() : [];
@@ -1003,6 +1047,7 @@
         warning,
         incWarning: this.incWarn,
         laps: { list: this.laps.slice(), best: logBest },
+        weather,
         delta,
         session,
         panel,

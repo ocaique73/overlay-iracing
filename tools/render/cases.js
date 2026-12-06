@@ -74,6 +74,28 @@
   add('Radar: dois pela esquerda + um atrás', 'radar', 180, 200, rad2({ left: 2, leftM: [1, 4], behind: -11 }));
   add('Radar', 'radar', 180, 200, race);
 
+  // classificação multiclasse com total por categoria e pneus
+  const mc = (() => {
+    const c1 = JSON.parse(JSON.stringify(race.classes[0]));
+    c1.drivers.forEach((d, i) => { d.tire = i === 1 ? 1 : 0; d.tireName = i === 1 ? 'Wet' : 'Dry'; });
+    const c2 = JSON.parse(JSON.stringify(c1)); c2.id = 9; c2.name = 'LMP2'; c2.color = '#8a5cff'; c2.drivers = c2.drivers.slice(0, 4).map((d, i) => Object.assign(d, { idx: 20 + i, isPlayer: false, name: ['Ana Costa', 'Leo Park', 'Kai Mori', 'Ivo Brandt'][i] }));
+    const c3 = JSON.parse(JSON.stringify(c2)); c3.id = 10; c3.name = 'GT4'; c3.color = '#33ce66'; c3.drivers = c3.drivers.slice(0, 3).map((d, i) => Object.assign(d, { idx: 30 + i }));
+    c1.color = '#ffda59';
+    return Object.assign({}, race, { multiclass: true, classes: [c2, c1, c3], playerClassId: c1.id });
+  })();
+  add('Classificação multiclasse (total por categoria + pneus)', 'standings', 400, 300, mc, { tireCmp: true });
+  const wx = (w) => Object.assign({}, qual, { weather: Object.assign({ precip: 0, wetness: 1, trend: 0, declaredWet: false, skies: 1, air: 22.4, track: 31.2, windKmh: 10, humidity: 0.5, dynamic: true, startChance: 25, tireTip: null, onWet: false }, w) });
+  add('Lap log + clima (seco, chance de chuva)', 'laplog', 300, 184, wx({}));
+  add('Lap log + clima (chovendo, pneu seco → aviso)', 'laplog', 300, 204, wx({ precip: 0.42, wetness: 5, trend: 1, skies: 3, tireTip: 'wantWet', air: 17, track: 19 }));
+  add('Lap log + clima (secando, de pneu de chuva)', 'laplog', 300, 204, wx({ precip: 0, wetness: 2, trend: -1, skies: 2, tireTip: 'wantDry', onWet: true }));
+  const pmState = Object.assign({}, race, {
+    fuel: { level: 18.4, max: 100, perLap: 2.46, lapsLeft: 7.5, lapsToGo: 12.6, toFinish: -12.6 },
+    pit: Object.assign({}, race.pit, { service: { flags: 0x0f | 0x10, fuel: 18, compound: 0, tires: [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: 4 } }),
+    pitMenu: { open: true, sel: 2, rows: ['fuel', 'fuelNeed', 'tires', 'compound', 'fr', 'ws', 'tc'], vals: { fuel: 18, fuelNeed: 16, tires: 'all', compound: 0, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
+  });
+  add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
+  add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
+
   const errors = [];
   for (const c of cases) {
     const wrap = document.createElement('div'); wrap.className = 'case';

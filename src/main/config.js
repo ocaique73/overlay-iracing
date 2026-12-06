@@ -7,7 +7,7 @@ const path = require('path');
 // pos: posição padrão relativa à tela principal (fração da largura/altura) usada na primeira vez.
 const OVERLAYS = {
   standings: { w: 380, h: 330, enabled: true, pos: { anchor: 'top-left' },
-    options: { outOfCar: true, hideAfterFinish: true, flag: true, license: true, irating: false, brand: true, gap: false, irGain: false, tireCmp: false, p2p: false, fastRepairs: false, sectorsMode: 'best' } },
+    options: { outOfCar: true, hideAfterFinish: true, flag: true, license: true, irating: false, brand: true, gap: false, irGain: false, tireCmp: true, classTotals: true, p2p: false, fastRepairs: false, sectorsMode: 'best' } },
   relative: { w: 360, h: 250, enabled: true, pos: { anchor: 'bottom-left', dy: -260 },
     options: { outOfCar: false, flag: true, license: true, brand: true } },
   radar: { w: 180, h: 200, enabled: true, pos: { cx: 0.5, cy: 0.25 },
@@ -24,10 +24,13 @@ const OVERLAYS = {
   tires: { w: 130, h: 90, enabled: false, pos: { anchor: 'bottom-right', dy: -120 }, options: { outOfCar: false, tireNumbers: true, tireProfile: 'auto' } },
   sectors: { w: 230, h: 100, enabled: true, pos: { cx: 0.5, cy: 0.1 }, options: { outOfCar: false, secStyle: 'full', diff: true } },
   fuel: { w: 300, h: 64, enabled: false, pos: { anchor: 'bottom-right', dy: -230 }, options: { outOfCar: false } },
-  laplog: { w: 280, h: 150, enabled: false, pos: { anchor: 'center-right' }, options: { outOfCar: true, trackTemp: true } },
+  laplog: { w: 280, h: 174, enabled: false, pos: { anchor: 'center-right' }, options: { outOfCar: true, trackTemp: true, weather: true } },
   fps: { w: 90, h: 34, enabled: false, pos: { anchor: 'top-center' }, options: { outOfCar: true } },
   timetrial: { w: 280, h: 150, enabled: true, pos: { anchor: 'center-right', dy: 190 }, // à direita, logo abaixo do mapa do iRacing (que fica no meio)
     options: { outOfCar: true, ttLaps: 'auto', average: true } },
+  // menu de box pelo teclado: abre com a tecla escolhida, setas mudam o pedido de pit
+  pitmenu: { w: 300, h: 262, enabled: true, pos: { cx: 0.5, cy: 0.66 },
+    options: { outOfCar: false, hotkey: 'Ctrl+Shift+P', keys: 'arrows', tcDown: 'off', tcUp: 'off' } },
 };
 
 const PROFILE_KEYS = ['practice', 'qualify', 'race'];
@@ -44,6 +47,8 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
     if (migInc && id === 'incidents' && cur.options) cur.options.outOfCar = true;
     // incidentes ganharam o resumo embaixo: abre espaço (o número continua no mesmo lugar, em cima à esquerda)
     if (id === 'flags' && cur.h && cur.h < 280) cur.h = 280; // texto da punição agora aparece inteiro
+    if (id === 'laplog' && cur.optV !== 2) { if (cur.h) cur.h += 24; cur.optV = 2; } // clima no topo: +1 faixa pra não perder linha de volta
+    if (id === 'standings' && cur.optV !== 2) { if (cur.options) cur.options.tireCmp = true; cur.optV = 2; } // pneus aparecem por padrão agora
     if (id === 'timetrial' && cur.posV !== 3) { delete cur.x; delete cur.y; cur.posV = 3; } // nova posição padrão (meio à direita)
     if (migInc3 && id === 'incidents' && (!cur.w || cur.w <= 120) && (!cur.h || cur.h <= 80)) { cur.w = 210; cur.h = 160; }
     if (migSec && id === 'sectors' && cur.w && cur.w <= 150 && cur.h && cur.h <= 58) {
@@ -61,6 +66,7 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
       options,
     };
     if (cur.posV) out[id].posV = cur.posV;
+    if (cur.optV) out[id].optV = cur.optV;
   }
   return out;
 }

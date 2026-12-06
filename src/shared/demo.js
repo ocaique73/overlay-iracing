@@ -108,6 +108,8 @@
         EngineWarnings: cyc > 18 && cyc < 24 ? 0x10 : 0,
         FuelLevel: Math.max(2, 58 - (p.dist - 11.8) * 2.46), IsOnTrack: true,
         TrackTempCrew: 31.4,
+        AirTemp: 22.6, Precipitation: 0, TrackWetness: 1, Skies: 1, WeatherDeclaredWet: false, WindVel: 3.2, RelativeHumidity: 0.55,
+        PitSvFlags: 0x0f | 0x10, PitSvFuel: 24, PitSvTireCompound: 0, PlayerTireCompound: 0, FastRepairAvailable: 1, dcTractionControl: 4,
         LFtempCL: 84, LFtempCM: 88, LFtempCR: 91, RFtempCL: 99, RFtempCM: 103, RFtempCR: 106,
         LRtempCL: 72, LRtempCM: 75, LRtempCR: 77, RRtempCL: 52, RRtempCM: 55, RRtempCR: 57, AirTemp: 24.2, FrameRate: 142 + Math.round(Math.sin(this.time) * 6),
       };

@@ -315,5 +315,66 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
     check('radar na tela: ' + nm, errs.length === 0, errs.slice(0, 2).join(' | '));
   }
 }
+// clima: chuva, pista molhando, aviso de pneu e tendência
+{
+  const b = new StateBuilder(); let st;
+  const ses = session('Race'); ses.DriverInfo.DriverTires = [{ TireIndex: 0, TireCompoundType: 'Dry' }, { TireIndex: 1, TireCompoundType: 'Wet' }];
+  ses.WeekendInfo.TrackPrecipitation = '40 %'; ses.WeekendInfo.TrackSkies = 'Dynamic';
+  const base = { CarIdxLapDistPct: Array(N).fill(0.5), CarIdxLap: Array(N).fill(2), CarIdxLapCompleted: Array(N).fill(1), PlayerTireCompound: 0, Skies: 3, AirTemp: 18, TrackTempCrew: 22 };
+  st = b.build(tel({ ...base, SessionTime: 100, Precipitation: 0, TrackWetness: 1 }), ses, { nowMs: 0 });
+  check('clima seco: sem aviso', st.weather && st.weather.tireTip === null && st.weather.trend === 0 && st.weather.startChance === 40, JSON.stringify(st.weather));
+  for (let k = 1; k <= 20; k++) st = b.build(tel({ ...base, SessionTime: 100 + k * 10, Precipitation: Math.min(0.6, k * 0.03), TrackWetness: k > 12 ? 4 : k > 6 ? 3 : 1 }), ses, { nowMs: k * 10000 });
+  check('chovendo: tendência piorando', st.weather.trend === 1, `trend=${st.weather.trend}`);
+  check('pista molhada com pneu seco: avisa pneu de chuva', st.weather.tireTip === 'wantWet', String(st.weather.tireTip));
+  st = b.build(tel({ ...base, SessionTime: 320, Precipitation: 0.6, TrackWetness: 5, PlayerTireCompound: 1 }), ses, { nowMs: 320000 });
+  check('já de pneu de chuva: sem aviso', st.weather.tireTip === null && st.weather.onWet === true, String(st.weather.tireTip));
+  const ses2 = session('Race'); ses2.DriverInfo.DriverTires = [{ TireIndex: 0, TireCompoundType: 'AllPurpose' }];
+  st = new StateBuilder().build(tel({ ...base, SessionTime: 100, Precipitation: 0.5, TrackWetness: 6 }), ses2, { nowMs: 0 });
+  check('carro sem pneu de chuva: nunca manda trocar', st.weather.tireTip === null);
+}
+
+// menu de box: comandos certos pro iRacing
+{
+  const { PitMenu, CMD } = require('../src/main/pitmenu');
+  const sent = []; const keys = [];
+  const pm = new PitMenu((c, v) => sent.push([c, v]), (k) => keys.push(k));
+  const mk = (sv, fuel) => ({ pit: { service: Object.assign({ flags: 0x0f, fuel: 0, compound: 0, tires: [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: 4 }, sv) }, fuel: Object.assign({ level: 20, max: 100, perLap: 2.5, toFinish: -12, lapsToGo: 12.8 }, fuel) });
+  let now = 1000;
+  pm.update(mk({}), now);
+  check('menu: começa fechado', !pm.view().open);
+  pm.toggle(now);
+  check('menu: linhas do carro', pm.view().rows.join(',') === 'fuel,fuelNeed,tires,compound,fr,ws,tc', pm.view().rows.join(','));
+  pm.change(1, now += 300); check('menu: + combustível manda 1 L', JSON.stringify(sent.pop()) === JSON.stringify([CMD.fuel, 1]));
+  pm.update(mk({ flags: 0x0f | 0x10, fuel: 1 }), now += 50); // iRacing confirmou
+  pm.change(-1, now += 300); check('menu: voltar pra 0 L limpa o combustível', JSON.stringify(sent.pop()) === JSON.stringify([CMD.clearFuel, 0]));
+  pm.move(1, now); pm.change(1, now += 300);
+  check('menu: "p/ terminar" põe o que falta + 1 volta', JSON.stringify(sent.pop()) === JSON.stringify([CMD.fuel, 15]), JSON.stringify(sent));
+  pm.update(mk({ flags: 0x0f | 0x10, fuel: 15 }), now += 50);
+  pm.move(1, now); sent.length = 0; pm.change(1, now += 300); // pneus: os 4 → esquerdos
+  check('menu: pneus esquerdos = limpa e marca LF+LR', JSON.stringify(sent) === JSON.stringify([[CMD.clearTires, 0], [CMD.lf, 0], [CMD.lr, 0]]), JSON.stringify(sent));
+  check('menu: mostra o pedido antes do iRacing confirmar', pm.view().vals.tires === 'left');
+  pm.update(mk({ flags: 0x10 | 0x05, fuel: 15 }), now += 50);
+  check('menu: confirmado pelo iRacing', pm.view().pending.length === 0 && pm.view().vals.tires === 'left');
+  pm.move(1, now); sent.length = 0; pm.change(1, now += 300);
+  check('menu: composto de chuva', JSON.stringify(sent) === JSON.stringify([[CMD.tc, 1]]), JSON.stringify(sent));
+  pm.move(1, now); sent.length = 0; pm.change(1, now += 300);
+  check('menu: liga reparo rápido', JSON.stringify(sent) === JSON.stringify([[CMD.fr, 0]]));
+  pm.move(1, now); sent.length = 0; pm.change(1, now += 300);
+  check('menu: liga tear-off', JSON.stringify(sent) === JSON.stringify([[CMD.ws, 0]]));
+  pm.move(1, now); pm.change(1, now += 300);
+  check('menu: TC sem tecla escolhida não aperta nada', keys.length === 0);
+  pm.setOptions({ tcUp: ']', tcDown: '[' }); pm.change(1, now += 300); pm.change(-1, now += 300);
+  check('menu: TC aperta as teclas escolhidas', keys.join('') === '][');
+  pm.update(mk({}), now += 13000);
+  check('menu: fecha sozinho depois de 12 s parado', !pm.view().open);
+  pm.toggle(now); pm.update(null, now += 16);
+  check('menu: fecha quando sai do jogo', !pm.open);
+  // segurando a tecla: acelera de 5 em 5 e não passa do tanque
+  const pm2 = new PitMenu((c, v) => sent.push([c, v])); sent.length = 0; now = 0;
+  pm2.update(mk({ flags: 0 }, { level: 90 }), now); pm2.toggle(now);
+  for (let k = 0; k < 30; k++) { pm2.change(1, now += 60); pm2.update(mk({ flags: 0 }, { level: 90 }), now); }
+  check('menu: combustível não passa do que cabe no tanque', sent.length > 0 && sent[sent.length - 1][1] === 10, JSON.stringify(sent.slice(-2)));
+}
+
 console.log(fails ? `\n${fails} teste(s) falharam` : '\ntudo certo');
 process.exit(fails ? 1 : 0);
