@@ -315,3 +315,4 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .pm-row b.on { color: #3ddc84; }
 .pm-row b.off { color: var(--muted); }
 .pm-row .pend { opacity: .6; }
+.pm-row .pm-v small { color: var(--muted); font-size: 10px; }

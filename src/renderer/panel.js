@@ -14,10 +14,10 @@
       names: { pitmenu: 'Menu de box (teclado)', standings: 'Classificação', relative: 'Relative', radar: 'Radar', flags: 'Bandeiras e punições', incidents: 'Incidentes', pitlimiter: 'Limitador do pit', sectors: 'Setores', fuel: 'Combustível', tires: 'Pneus (separado)', session: 'Sessão', delta: 'Delta', panel: 'Painel avançado', laplog: 'Log de voltas', fps: 'FPS', timetrial: 'Contra o relógio' },
       layout: 'Layout', prof: { default: 'Padrão', practice: 'Treino', qualify: 'Quali', race: 'Corrida' },
       profHint: 'Sem layout próprio, a sessão usa o Padrão. Clique num layout pra editar (cria uma cópia do Padrão).',
-      inUse: 'Em uso agora', delProfile: 'Apagar este layout',
+      inUse: 'Em uso agora', padLearning: 'Aperte o botão no volante…', padAuto: 'Botão redondo do G29 (PS)', padOff: 'Só pelo teclado', padBtnN: 'Botão', padLearn: 'Aprender', padOffShort: 'Desligar', delProfile: 'Apagar este layout',
       copyFrom: 'Copiar tudo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay pro layout', copied: 'Copiado!',
       opt: {
-        hotkey: 'Tecla pra abrir/fechar', keys: 'Navegar com', tcDown: 'TC − (mesma tecla ligada no iRacing)', tcUp: 'TC + (mesma tecla ligada no iRacing)', outOfCar: 'Mostrar fora do carro (box/garagem)', ttLaps: 'Voltas limpas exigidas', average: 'Média das voltas', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', flag: 'Bandeira do país', hideAfterFinish: 'Sumir ao sair do carro (ESC) depois da corrida', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', classTotals: 'Total de cada categoria no topo', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
+        padBtn: 'Botão do volante pra abrir/fechar (setinhas do volante controlam)', hotkey: 'Tecla pra abrir/fechar', keys: 'Navegar com', tcDown: 'TC − (mesma tecla ligada no iRacing)', tcUp: 'TC + (mesma tecla ligada no iRacing)', outOfCar: 'Mostrar fora do carro (box/garagem)', ttLaps: 'Voltas limpas exigidas', average: 'Média das voltas', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', flag: 'Bandeira do país', hideAfterFinish: 'Sumir ao sair do carro (ESC) depois da corrida', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', classTotals: 'Total de cada categoria no topo', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
         hideWhenClear: 'Sumir quando não tiver carro perto', hideInQualify: 'Não mostrar no quali', opacity: 'Visibilidade', incidents: 'Mostrar incidentes',
         name: 'Nome da sessão', time: 'Tempo restante', laps: 'Voltas',
         sessionOptimal: 'Melhor otimizada da sessão', sessionBest: 'Melhor volta da sessão', predicted: 'Volta prevista', personalBest: 'Recorde pessoal',
@@ -36,10 +36,10 @@
       names: { pitmenu: 'Pit menu (keyboard)', standings: 'Standings', relative: 'Relative', radar: 'Radar', flags: 'Flags & penalties', incidents: 'Incidents', pitlimiter: 'Pit limiter', sectors: 'Sectors', fuel: 'Fuel', tires: 'Tires (separate)', session: 'Session', delta: 'Delta', panel: 'Advanced panel', laplog: 'Lap log', fps: 'FPS', timetrial: 'Time trial' },
       layout: 'Layout', prof: { default: 'Default', practice: 'Practice', qualify: 'Qualify', race: 'Race' },
       profHint: 'Without its own layout a session uses Default. Click a layout to edit it (creates a copy of Default).',
-      inUse: 'In use now', delProfile: 'Delete this layout',
+      inUse: 'In use now', padLearning: 'Press the button on the wheel…', padAuto: 'G29 round button (PS)', padOff: 'Keyboard only', padBtnN: 'Button', padLearn: 'Learn', padOffShort: 'Off', delProfile: 'Delete this layout',
       copyFrom: 'Copy everything from', copyBtn: 'Copy', copyTo: 'Copy this overlay to layout', copied: 'Copied!',
       opt: {
-        hotkey: 'Open/close key', keys: 'Navigate with', tcDown: 'TC − (same key bound in iRacing)', tcUp: 'TC + (same key bound in iRacing)', outOfCar: 'Show outside the car (pits/garage)', ttLaps: 'Clean laps required', average: 'Lap average', deltaRef: 'Compare against', warnings: 'Invalid lap warning (practice/qualifying)', incWarnings: 'Quick incident warning (5 s)', flagStyle: 'Look', flagSide: 'Flag side', license: 'License (A 3.2)', irating: 'iRating (2.8k)', brand: 'Car brand', flag: 'Country flag', hideAfterFinish: 'Hide when leaving the car (ESC) after the race', gap: 'Gap to leader (your class)', irGain: 'iRating prediction (+/−)', tireCmp: 'Tire in use (dry/wet)', classTotals: 'Total per class on top', p2p: 'Push-to-pass left', fastRepairs: 'Fast repairs used', sectorsMode: 'Sectors shown', style: 'Style', incidentsSide: 'Incidents side',
+        padBtn: 'Wheel button to open/close (wheel d-pad controls)', hotkey: 'Open/close key', keys: 'Navigate with', tcDown: 'TC − (same key bound in iRacing)', tcUp: 'TC + (same key bound in iRacing)', outOfCar: 'Show outside the car (pits/garage)', ttLaps: 'Clean laps required', average: 'Lap average', deltaRef: 'Compare against', warnings: 'Invalid lap warning (practice/qualifying)', incWarnings: 'Quick incident warning (5 s)', flagStyle: 'Look', flagSide: 'Flag side', license: 'License (A 3.2)', irating: 'iRating (2.8k)', brand: 'Car brand', flag: 'Country flag', hideAfterFinish: 'Hide when leaving the car (ESC) after the race', gap: 'Gap to leader (your class)', irGain: 'iRating prediction (+/−)', tireCmp: 'Tire in use (dry/wet)', classTotals: 'Total per class on top', p2p: 'Push-to-pass left', fastRepairs: 'Fast repairs used', sectorsMode: 'Sectors shown', style: 'Style', incidentsSide: 'Incidents side',
         hideWhenClear: 'Hide when no car is near', hideInQualify: 'Hide in qualifying', opacity: 'Opacity', incidents: 'Show incidents',
         name: 'Session name', time: 'Time remaining', laps: 'Laps',
         sessionOptimal: 'Session optimal', sessionBest: 'Session best', predicted: 'Predicted lap', personalBest: 'Personal best',
@@ -59,10 +59,10 @@
       names: { pitmenu: 'Menú de boxes (teclado)', standings: 'Clasificación', relative: 'Relativo', radar: 'Radar', flags: 'Banderas y sanciones', incidents: 'Incidentes', pitlimiter: 'Limitador de boxes', sectors: 'Sectores', fuel: 'Combustible', tires: 'Neumáticos (separado)', session: 'Sesión', delta: 'Delta', panel: 'Panel avanzado', laplog: 'Registro de vueltas', fps: 'FPS', timetrial: 'Contrarreloj' },
       layout: 'Diseño', prof: { default: 'Predeterminado', practice: 'Práctica', qualify: 'Clasif.', race: 'Carrera' },
       profHint: 'Sin diseño propio, la sesión usa el Predeterminado. Haz clic en un diseño para editarlo (crea una copia del Predeterminado).',
-      inUse: 'En uso ahora', delProfile: 'Borrar este diseño',
+      inUse: 'En uso ahora', padLearning: 'Aprieta el botón en el volante…', padAuto: 'Botón redondo del G29 (PS)', padOff: 'Solo teclado', padBtnN: 'Botón', padLearn: 'Aprender', padOffShort: 'Apagar', delProfile: 'Borrar este diseño',
       copyFrom: 'Copiar todo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay al diseño', copied: '¡Copiado!',
       opt: {
-        hotkey: 'Tecla para abrir/cerrar', keys: 'Navegar con', tcDown: 'TC − (misma tecla asignada en iRacing)', tcUp: 'TC + (misma tecla asignada en iRacing)', outOfCar: 'Mostrar fuera del coche (boxes/garaje)', ttLaps: 'Vueltas limpias exigidas', average: 'Media de vueltas', deltaRef: 'Comparar con', warnings: 'Aviso de vuelta inválida (práctica/clasificación)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Estilo', flagSide: 'Lado de la bandera', license: 'Licencia (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca del coche', flag: 'Bandera del país', hideAfterFinish: 'Ocultar al salir del coche (ESC) tras la carrera', gap: 'Gap al líder (tu clase)', irGain: 'Previsión de iRating (+/−)', tireCmp: 'Neumático en uso (seco/lluvia)', classTotals: 'Total por categoría arriba', p2p: 'Push-to-pass restante', fastRepairs: 'Reparaciones rápidas usadas', sectorsMode: 'Sectores mostrados', style: 'Formato', incidentsSide: 'Incidentes del lado',
+        padBtn: 'Botón del volante para abrir/cerrar (la cruceta del volante controla)', hotkey: 'Tecla para abrir/cerrar', keys: 'Navegar con', tcDown: 'TC − (misma tecla asignada en iRacing)', tcUp: 'TC + (misma tecla asignada en iRacing)', outOfCar: 'Mostrar fuera del coche (boxes/garaje)', ttLaps: 'Vueltas limpias exigidas', average: 'Media de vueltas', deltaRef: 'Comparar con', warnings: 'Aviso de vuelta inválida (práctica/clasificación)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Estilo', flagSide: 'Lado de la bandera', license: 'Licencia (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca del coche', flag: 'Bandera del país', hideAfterFinish: 'Ocultar al salir del coche (ESC) tras la carrera', gap: 'Gap al líder (tu clase)', irGain: 'Previsión de iRating (+/−)', tireCmp: 'Neumático en uso (seco/lluvia)', classTotals: 'Total por categoría arriba', p2p: 'Push-to-pass restante', fastRepairs: 'Reparaciones rápidas usadas', sectorsMode: 'Sectores mostrados', style: 'Formato', incidentsSide: 'Incidentes del lado',
         hideWhenClear: 'Ocultar sin coches cerca', hideInQualify: 'Ocultar en clasificación', opacity: 'Opacidad', incidents: 'Mostrar incidentes',
         name: 'Nombre de la sesión', time: 'Tiempo restante', laps: 'Vueltas',
         sessionOptimal: 'Óptima de la sesión', sessionBest: 'Mejor vuelta de la sesión', predicted: 'Vuelta prevista', personalBest: 'Récord personal',
@@ -130,6 +130,11 @@
   }
 
   function optRow(id, k, v, t) {
+    if (k === 'padBtn') {
+      const txt = v === 'learning' ? t.padLearning : v === 'auto' ? t.padAuto : v === 'off' ? t.padOff : `${t.padBtnN} ${v}`;
+      return `<div class="opt"><span class="on">${t.opt[k] || k}</span><span class="padv${v === 'learning' ? ' learning' : ''}">${txt}</span>
+        <div class="seg"><button data-learn="1">${t.padLearn}</button><button data-choice="padBtn" data-val="auto" data-id="${id}" class="${v === 'auto' ? 'sel' : ''}">G29</button><button data-choice="padBtn" data-val="off" data-id="${id}" class="${v === 'off' ? 'sel' : ''}">${t.padOffShort}</button></div></div>`;
+    }
     if (CHOICES[k]) {
       return `<div class="opt"><span class="on">${t.opt[k] || k}</span><div class="seg">${CHOICES[k].map((c) =>
         `<button class="${c === v ? 'sel' : ''}" data-choice="${k}" data-val="${c}" data-id="${id}">${t.choice[c] || c}</button>`).join('')}</div></div>`;
@@ -182,6 +187,7 @@
     else if (b.id === 'logos') api.openLogos();
     else if (b.id === 'openLogs') api.openLogs();
     else if (b.dataset.pick) { sel = b.dataset.pick; try { localStorage.setItem('sel', sel); } catch (err) { /* ok */ } render(); }
+    else if (b.dataset.learn) api.learnPad();
     else if (b.dataset.choice) api.setOption(b.dataset.id, b.dataset.choice, b.dataset.val);
     else if (b.dataset.anchor) api.anchor(b.dataset.id, b.dataset.anchor);
     else if (b.dataset.nudge) { const [dx, dy] = b.dataset.nudge.split(',').map(Number); api.nudge(b.dataset.id, dx, dy); }

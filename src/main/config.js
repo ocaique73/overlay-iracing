@@ -30,7 +30,7 @@ const OVERLAYS = {
     options: { outOfCar: true, ttLaps: 'auto', average: true } },
   // menu de box pelo teclado: abre com a tecla escolhida, setas mudam o pedido de pit
   pitmenu: { w: 300, h: 262, enabled: true, pos: { cx: 0.5, cy: 0.66 },
-    options: { outOfCar: false, hotkey: 'Ctrl+Shift+P', keys: 'arrows', tcDown: 'off', tcUp: 'off' } },
+    options: { outOfCar: false, padBtn: 'auto', hotkey: 'Ctrl+Shift+P', keys: 'arrows', tcDown: 'off', tcUp: 'off' } },
 };
 
 const PROFILE_KEYS = ['practice', 'qualify', 'race'];
@@ -58,6 +58,7 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
     if (id === 'sectors' && cur.w === 330) { if (typeof cur.x === 'number') cur.x += (330 - 150) / 2 * (cur.scale || 1); cur.w = 150; }
     const options = {};
     for (const k of Object.keys(def.options)) options[k] = (cur.options && cur.options[k] !== undefined) ? cur.options[k] : def.options[k];
+    if (id === 'pitmenu' && options.padBtn === 'learning') options.padBtn = 'auto'; // fechou o app no meio do "aprender"
     out[id] = {
       enabled: cur.enabled !== undefined ? cur.enabled : def.enabled,
       x: cur.x, y: cur.y,

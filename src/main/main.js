@@ -17,6 +17,7 @@ const { Demo } = require('../shared/demo');
 const { Recorder } = require('./recorder');
 const { PitMenu } = require('./pitmenu');
 const winsend = require('./winsend');
+const { Wheel } = require('./wheel');
 let recorder = null;
 const logsDir = () => path.join(app.getPath('documents'), 'Overlay iRacing', 'logs');
 
@@ -252,6 +253,40 @@ function pitMenuNav(on, keysName) {
   }
 }
 let pmNavKeys = [];
+// ---------- volante: botão abre/fecha, direcional controla ----------
+const G29_PS_BUTTON = 25; // botão redondo (PS) do G29 no Windows
+let padLearnUntil = 0; let padLearnPrev = null; let povHoldFrom = 0; let povLast = 0;
+function setPadBtnAll(v) {
+  // vale pra todos os layouts (treino, quali, corrida): é o mesmo volante
+  const sets = [config.data.overlays, ...Object.values(config.data.profiles || {})];
+  for (const set of sets) if (set && set.pitmenu) { set.pitmenu.options = set.pitmenu.options || {}; set.pitmenu.options.padBtn = v; }
+  config.save(); broadcastConfig();
+}
+const wheel = new Wheel((ev) => {
+  const now = Date.now();
+  if (padLearnUntil) {
+    if (ev.type === 'button') { padLearnUntil = 0; setPadBtnAll(String(ev.n)); }
+    return;
+  }
+  const opts = (config.overlay('pitmenu') || {}).options || {};
+  const pb = opts.padBtn || 'auto';
+  if (ev.type === 'button') {
+    const want = pb === 'auto' ? G29_PS_BUTTON : Number(pb);
+    if (pb !== 'off' && ev.n === want && pmActive) { pitMenu.toggle(now); pitMenuPush(); }
+    return;
+  }
+  if (!pitMenu.open) return;
+  if (ev.type === 'pov') {
+    povHoldFrom = now; povLast = now;
+    if (ev.dir === 'up') pitMenu.move(-1, now); else if (ev.dir === 'down') pitMenu.move(1, now);
+    else pitMenu.change(ev.dir === 'left' ? -1 : 1, now);
+    pitMenuPush();
+  } else if (ev.type === 'povHold' && (ev.dir === 'left' || ev.dir === 'right')) {
+    // segurando pro lado: repete (combustível sobe/desce rápido)
+    if (now - povHoldFrom > 400 && now - povLast > 90) { povLast = now; pitMenu.change(ev.dir === 'left' ? -1 : 1, now); pitMenuPush(); }
+  }
+});
+let pmActive = false;
 // liga/desliga as teclas conforme o painel e se o jogo está aberto (não segura a tecla à toa no Windows)
 function pitMenuKeys(active) {
   const o = config.overlay('pitmenu') || {};
@@ -349,7 +384,10 @@ function tick() {
   // fora do jogo (outro programa na frente) o menu fecha e as teclas voltam pro Windows
   const pmOk = state.connected !== false && !state.sample && !state.hidden && !state.outOfCar;
   pitMenu.update(pmOk ? state : null, now);
-  pitMenuKeys(pmOk && (status === 'connected' || status === 'demo'));
+  pmActive = pmOk && (status === 'connected' || status === 'demo');
+  pitMenuKeys(pmActive);
+  if (padLearnUntil && now > padLearnUntil) { padLearnUntil = 0; setPadBtnAll(padLearnPrev || 'auto'); }
+  if (pmActive || padLearnUntil) { try { wheel.poll(now); } catch (e) { /* volante desconectado */ } }
   state.pitMenu = pitMenu.view();
   lastState = state;
   sendPreview(state, now);
@@ -428,7 +466,15 @@ function registerIpc() {
     syncWindows(); config.save(); broadcastConfig();
   });
 
+  ipcMain.on('panel:pad-learn', () => {
+    const cur = ((config.overlay('pitmenu') || {}).options || {}).padBtn;
+    padLearnPrev = cur && cur !== 'learning' ? cur : 'auto';
+    padLearnUntil = Date.now() + 10000; wheel.prev = {}; wheel.scanAt = 0;
+    setPadBtnAll('learning');
+  });
+
   ipcMain.on('panel:set-option', (e, { id, key, value }) => {
+    if (id === 'pitmenu' && key === 'padBtn') { padLearnUntil = 0; setPadBtnAll(value); return; }
     const o = editOverlay(id); if (!o) return;
     o.options[key] = value;
     config.save(); broadcastConfig();

@@ -53,8 +53,7 @@ class PitMenu {
     const sv = this.st.pit.service;
     switch (id) {
       case 'fuel': return sv.flags & SV.fuel ? Math.round(sv.fuel) : 0;
-      case 'tires': return tireMode(sv.flags);
-      case 'compound': return sv.compound;
+      case 'tires': return sv.flags & TIRE_MASK ? sv.compound : 'none'; // sempre os 4: só escolhe o composto
       case 'fr': return !!(sv.flags & SV.fr);
       case 'ws': return !!(sv.flags & SV.ws);
       case 'tc': return sv.tc;
@@ -71,7 +70,6 @@ class PitMenu {
     const r = [];
     if (f.max > 0) { r.push('fuel'); r.push('fuelNeed'); }
     r.push('tires');
-    if ((sv.tires || []).length > 1) r.push('compound');
     if (sv.frAvail !== 0) r.push('fr'); // 0 = acabaram (ou a sessão não permite)
     r.push('ws');
     if (sv.tc !== null && sv.tc !== undefined) r.push('tc');
@@ -136,26 +134,18 @@ class PitMenu {
         break;
       }
       case 'tires': {
-        const cur = this.value('tires');
-        let i = TIRE_MODES.findIndex((x) => x[0] === cur);
+        // opções: não trocar → os 4 com cada composto do carro (seco, chuva…)
+        const list = (sv.tires && sv.tires.length ? sv.tires.map((x) => x.idx) : [sv.compound]);
+        const opts = ['none', ...list];
+        let i = opts.indexOf(this.value('tires'));
         if (i < 0) i = 0;
-        const next = TIRE_MODES[(i + dir + TIRE_MODES.length) % TIRE_MODES.length];
-        this.send(CMD.clearTires, 0);
-        if (next[1] & SV.lf) this.send(CMD.lf, 0); // 0 = mantém a pressão que já está no ajuste
-        if (next[1] & SV.rf) this.send(CMD.rf, 0);
-        if (next[1] & SV.lr) this.send(CMD.lr, 0);
-        if (next[1] & SV.rr) this.send(CMD.rr, 0);
-        set('tires', next[0]);
-        break;
-      }
-      case 'compound': {
-        const list = (sv.tires || []).map((x) => x.idx);
-        if (list.length < 2) return;
-        let i = list.indexOf(this.value('compound'));
-        if (i < 0) i = 0;
-        const v = list[(i + dir + list.length) % list.length];
-        this.send(CMD.tc, v);
-        set('compound', v);
+        const v = opts[(i + dir + opts.length) % opts.length];
+        if (v === 'none') this.send(CMD.clearTires, 0);
+        else {
+          if (list.length > 1) this.send(CMD.tc, v);
+          this.send(CMD.lf, 0); this.send(CMD.rf, 0); this.send(CMD.lr, 0); this.send(CMD.rr, 0); // 0 = mantém a pressão do ajuste
+        }
+        set('tires', v);
         break;
       }
       case 'fr': {

@@ -248,8 +248,6 @@
         </defs>
         <line x1="${cx}" y1="${H * 0.14}" x2="${cx}" y2="${H * 0.86}" stroke="url(#fadeV)" stroke-width="1" stroke-dasharray="2 3"/>
         <line x1="${W * 0.2}" y1="${cy}" x2="${W * 0.8}" y2="${cy}" stroke="url(#fadeH)" stroke-width="1" stroke-dasharray="2 3"/>
-        <line x1="${W * 0.32}" y1="${cy - carH * 0.32}" x2="${W * 0.68}" y2="${cy - carH * 0.32}" stroke="#fff" stroke-width="1" stroke-dasharray="1 3" stroke-opacity="0.45"/>
-        <line x1="${W * 0.32}" y1="${cy + carH * 0.32}" x2="${W * 0.68}" y2="${cy + carH * 0.32}" stroke="#fff" stroke-width="1" stroke-dasharray="1 3" stroke-opacity="0.45"/>
         ${half(ahead, true)}${half(behind, false)}
         ${bar(-1, left, leftM[0])}${bar(1, right, rightM[0])}
         <rect x="${cx - carW / 2}" y="${cy - carH / 2}" width="${carW}" height="${carH}" rx="${carW * 0.22}" fill="#fff" stroke="rgba(0,0,0,0.55)" stroke-width="1"/>
@@ -784,7 +782,7 @@
 
   // ======================= MENU DE BOX =======================
   // Abre com a tecla escolhida no painel; ↑↓ escolhe a linha, ←→ muda. Some sozinho depois de 12 s parado.
-  const SAMPLE_PM = { open: true, sel: 0, rows: ['fuel', 'fuelNeed', 'tires', 'compound', 'fr', 'ws', 'tc'], vals: { fuel: 24, fuelNeed: 31, tires: 'all', compound: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
+  const SAMPLE_PM = { open: true, sel: 0, rows: ['fuel', 'fuelNeed', 'tires', 'fr', 'ws', 'tc'], vals: { fuel: 24, fuelNeed: 31, tires: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
   const pitmenu = {
     render(el, s, ctx) {
       const pm = s.pitMenu && s.pitMenu.open ? s.pitMenu : (ctx.edit ? SAMPLE_PM : null);
@@ -806,8 +804,7 @@
             val = v === null || v === undefined ? '-' : v > 0 ? `+${v} L` : '✓';
             sub = v === null || v === undefined ? esc(t.noFuelData || '') : v > 0 ? `${f.lapsToGo >= 0 ? f.lapsToGo.toFixed(1) + ' ' + esc(t.laps || 'voltas') + ' · ' : ''}${esc(t.margin || '')}` : esc(t.enough || '');
             break;
-          case 'tires': val = esc(t[v] || v); break;
-          case 'compound': val = esc(cmpName(v)); break;
+          case 'tires': val = v === 'none' || v === undefined ? `<b class="off">${esc(t.none || 'Não trocar')}</b>` : `${esc(cmpName(v))} <small>(${esc(t.all || 'os 4')})</small>`; break;
           case 'fr': val = yn(v); if (sv.frAvail > 0) sub = `${esc(t.avail || '')} ${sv.frAvail}`; break;
           case 'ws': val = yn(v); break;
           case 'tc': val = typeof v === 'number' ? String(Math.round(v)) : '-'; if (!pm.tcKeys) sub = esc(t.tcKeys || ''); break;
@@ -821,7 +818,8 @@
           ${sub ? `<span class="pm-s">${sub}</span>` : ''}
         </div>`;
       };
-      const key = ctx.opts.hotkey || 'Ctrl+Shift+P';
+      const pb = ctx.opts.padBtn || 'auto';
+      const key = pb === 'off' ? (ctx.opts.hotkey || 'Ctrl+Shift+P') : (pb === 'auto' ? (t.psBtn || 'botão PS') : `${t.btn || 'botão'} ${pb}`);
       el.innerHTML = `<div class="pm">
         <div class="pm-h"><b>${esc(t.title || 'BOX')}</b><span>${esc(t.hint || '')} · ${esc(key)} ${esc(t.close || '')}</span></div>
         ${pm.rows.map(row).join('')}

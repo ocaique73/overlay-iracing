@@ -91,7 +91,7 @@
   const pmState = Object.assign({}, race, {
     fuel: { level: 18.4, max: 100, perLap: 2.46, lapsLeft: 7.5, lapsToGo: 12.6, toFinish: -12.6 },
     pit: Object.assign({}, race.pit, { service: { flags: 0x0f | 0x10, fuel: 18, compound: 0, tires: [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: 4 } }),
-    pitMenu: { open: true, sel: 2, rows: ['fuel', 'fuelNeed', 'tires', 'compound', 'fr', 'ws', 'tc'], vals: { fuel: 18, fuelNeed: 16, tires: 'all', compound: 0, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
+    pitMenu: { open: true, sel: 2, rows: ['fuel', 'fuelNeed', 'tires', 'fr', 'ws', 'tc'], vals: { fuel: 18, fuelNeed: 16, tires: 1, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
   });
   add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));

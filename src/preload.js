@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('panelAPI', {
   onStatus: (cb) => ipcRenderer.on('panel:status', (e, s) => cb(s)),
   setEnabled: (id, enabled) => ipcRenderer.send('panel:set-enabled', { id, enabled }),
   setOption: (id, key, value) => ipcRenderer.send('panel:set-option', { id, key, value }),
+  learnPad: () => ipcRenderer.send('panel:pad-learn'),
   setScale: (id, scale) => ipcRenderer.send('panel:set-scale', { id, scale }),
   reset: (id) => ipcRenderer.send('panel:reset-overlay', { id }),
   setLocked: (v) => ipcRenderer.send('panel:set-locked', v),
