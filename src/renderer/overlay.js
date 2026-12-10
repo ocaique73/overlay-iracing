@@ -9,6 +9,8 @@
   const frame = document.getElementById('frame');
   let cfg = null; let state = null; let dirty = true;
   document.body.dataset.overlay = id;
+  // menu de box: também lê o volante pela API de controles (reserva do joystick do Windows)
+  if (id === 'pitmenu' && window.PadReader) window.PadReader.start((e) => window.overlayAPI.padEvent(Object.assign({ src: 'overlay' }, e)));
 
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   const ANCHORS = [['top-left', 'top-center', 'top-right'], ['center-left', 'center', 'center-right'], ['bottom-left', 'bottom-center', 'bottom-right']];

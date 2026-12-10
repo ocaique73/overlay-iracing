@@ -1,6 +1,7 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, screen, globalShortcut, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { Config, OVERLAYS, PROFILE_KEYS } = require('./config');
 const { setupUpdater } = require('./updater');
 const { setupPerformance } = require('./perf');
@@ -14,11 +15,11 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const { IRacingReader, foregroundTitle } = require('./irsdk');
 const { StateBuilder } = require('../shared/state');
 const { Demo } = require('../shared/demo');
-const { Recorder } = require('./recorder');
+const { Recorder, PenaltyRecorder } = require('./recorder');
 const { PitMenu } = require('./pitmenu');
 const winsend = require('./winsend');
 const { Wheel } = require('./wheel');
-let recorder = null;
+let recorder = null; let penRecorder = null;
 const logsDir = () => path.join(app.getPath('documents'), 'Overlay iRacing', 'logs');
 
 const ANCHORS = ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'];
@@ -262,7 +263,44 @@ function setPadBtnAll(v) {
   for (const set of sets) if (set && set.pitmenu) { set.pitmenu.options = set.pitmenu.options || {}; set.pitmenu.options.padBtn = v; }
   config.save(); broadcastConfig();
 }
-const wheel = new Wheel((ev) => {
+// diagnóstico do volante: mostra no painel e salva em logs\volante.txt (pra dar pra ver o que o Windows enxerga)
+const padDiag = { gp: '', events: [], last: '' };
+function padInfoPush() {
+  const st = wheel.status();
+  const devs = st.devices.map((d) => `${d.name || '?'} (${d.buttons} botões)`);
+  if (!devs.length && padDiag.gp) devs.push(padDiag.gp.replace(/^\d+:/, ''));
+  const info = { devices: devs, none: 'nenhum volante encontrado', last: padDiag.last, lastLbl: 'último botão:' };
+  if (panelWin && !panelWin.isDestroyed()) panelWin.webContents.send('panel:pad', info);
+  try {
+    const txt = [`Overlay iRacing ${app.getVersion()} · ${new Date().toLocaleString()}`,
+      `joystick do Windows (winmm): ${st.loaded ? 'ok' : 'não carregou'} ${st.error || ''}`,
+      `volantes pelo winmm: ${st.devices.map((d) => `#${d.id} ${d.name} (${d.buttons} botões)`).join(' | ') || 'nenhum'}`,
+      `volantes pelo Chromium: ${padDiag.gp || 'nenhum'}`,
+      `botão configurado: ${((config.overlay('pitmenu') || {}).options || {}).padBtn || 'auto'}`,
+      'últimos eventos:', ...padDiag.events.slice(-30)].join('\r\n');
+    fs.mkdirSync(logsDir(), { recursive: true });
+    fs.writeFileSync(path.join(logsDir(), 'volante.txt'), txt);
+  } catch (e) { /* */ }
+}
+const padSeen = {};
+function onPadEvent(ev) {
+  const now = Date.now();
+  if (ev.type === 'devices') { padDiag.gp = ev.list || ''; padInfoPush(); return; }
+  // o mesmo aperto pode chegar pelos dois caminhos (Windows e Chromium): conta só uma vez
+  const key = ev.type === 'button' ? 'b' + ev.n : ev.type + ev.dir;
+  if (ev.type !== 'povHold') {
+    if (padSeen[key] && now - padSeen[key].at < 250 && padSeen[key].src !== (ev.src || 'winmm')) return;
+    padSeen[key] = { at: now, src: ev.src || 'winmm' };
+    padDiag.events.push(`${new Date(now).toLocaleTimeString()} ${ev.src || 'winmm'} ${ev.type === 'button' ? 'botão ' + ev.n : 'direcional ' + ev.dir}`);
+    if (padDiag.events.length > 60) padDiag.events.shift();
+    if (ev.type === 'button') { padDiag.last = String(ev.n); padInfoPush(); }
+  } else if (ev.src && padSeen.holdSrc && padSeen.holdSrc !== ev.src && now - padSeen.holdAt < 100) return;
+  if (ev.type === 'povHold') { padSeen.holdSrc = ev.src || 'winmm'; padSeen.holdAt = now; }
+  handlePad(ev);
+}
+const wheel = new Wheel(onPadEvent);
+wheel.onChange = () => padInfoPush();
+function handlePad(ev) {
   const now = Date.now();
   if (padLearnUntil) {
     if (ev.type === 'button') { padLearnUntil = 0; setPadBtnAll(String(ev.n)); }
@@ -285,7 +323,7 @@ const wheel = new Wheel((ev) => {
     // segurando pro lado: repete (combustível sobe/desce rápido)
     if (now - povHoldFrom > 400 && now - povLast > 90) { povLast = now; pitMenu.change(ev.dir === 'left' ? -1 : 1, now); pitMenuPush(); }
   }
-});
+}
 let pmActive = false;
 // liga/desliga as teclas conforme o painel e se o jogo está aberto (não segura a tecla à toa no Windows)
 function pitMenuKeys(active) {
@@ -358,7 +396,13 @@ function tick() {
         const rnd = (x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x);
         const radarOut = { l: rd.left, r: rd.right, lm: (rd.leftM || []).map(rnd), rm: (rd.rightM || []).map(rnd), a: rnd(rd.ahead), b: rnd(rd.behind), f: rd.formation ? 1 : 0 };
         try { recorder.write(now, res.telemetry, res.session, res.sessionChanged, { radar: radarOut }); } catch (e) { console.error(e); }
-      } else if (recorder && recorder.active) recorder.stop();
+      } else {
+        if (recorder && recorder.active) recorder.stop();
+        // sem "gravar log": grava sozinho só quando tem punição/reparo (com o minuto e meio de antes)
+        if (!penRecorder) penRecorder = new PenaltyRecorder(logsDir());
+        const fl = state.flags || {};
+        try { penRecorder.write(now, res.telemetry, res.session, res.sessionChanged, null, !!(fl.penalty && fl.penalty !== 'furled')); } catch (e) { console.error(e); }
+      }
       status = 'connected';
       // só aparece dentro do carro e com o jogo na frente (não no menu do iRacing nem com outro programa aberto)
       if (config.data.locked && config.data.onlyInCar !== false) {
@@ -387,7 +431,7 @@ function tick() {
   pmActive = pmOk && (status === 'connected' || status === 'demo');
   pitMenuKeys(pmActive);
   if (padLearnUntil && now > padLearnUntil) { padLearnUntil = 0; setPadBtnAll(padLearnPrev || 'auto'); }
-  if (pmActive || padLearnUntil) { try { wheel.poll(now); } catch (e) { /* volante desconectado */ } }
+  if (pmActive || padLearnUntil || (panelWin && !panelWin.isDestroyed() && panelWin.isVisible())) { try { wheel.poll(now); } catch (e) { padDiag.events.push('erro lendo volante: ' + e.message); } }
   state.pitMenu = pitMenu.view();
   lastState = state;
   sendPreview(state, now);
@@ -466,6 +510,8 @@ function registerIpc() {
     syncWindows(); config.save(); broadcastConfig();
   });
 
+  ipcMain.on('pad:event', (e, ev) => { if (ev && typeof ev === 'object') onPadEvent(ev); });
+
   ipcMain.on('panel:pad-learn', () => {
     const cur = ((config.overlay('pitmenu') || {}).options || {}).padBtn;
     padLearnPrev = cur && cur !== 'learning' ? cur : 'auto';
@@ -536,7 +582,7 @@ function registerIpc() {
 
 // ---------------- início ----------------
 
-app.on('will-quit', () => { if (recorder) recorder.stop(); });
+app.on('will-quit', () => { if (recorder) recorder.stop(); if (penRecorder) penRecorder.stop(); });
 app.whenReady().then(() => {
   setupPerformance(app);
   config = new Config(app.getPath('userData'));

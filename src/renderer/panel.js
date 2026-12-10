@@ -2,6 +2,16 @@
 (function () {
   'use strict';
   const api = window.panelAPI;
+  // volante: lê também aqui (o painel tem foco quando você clica em "Aprender")
+  if (window.PadReader) window.PadReader.start((e) => api.padEvent(Object.assign({ src: 'panel' }, e)));
+  let padInfo = null;
+  api.onPad((p) => { padInfo = p; const el = document.getElementById('padInfo'); if (el) el.textContent = padText(); });
+  function padText() {
+    if (!padInfo) return '';
+    const n = (padInfo.devices || []).length;
+    const last = padInfo.last ? ` · ${padInfo.lastLbl} ${padInfo.last}` : '';
+    return `${n ? padInfo.devices.join(', ') : padInfo.none}${last}`;
+  }
   const L = {
     pt: {
       language: 'Idioma', demo: 'Modo demonstração', margin: 'Margem do encaixe', logos: 'Abrir pasta de logos das marcas', upd: { version: 'Versão', check: 'Verificar atualização', checking: 'Verificando…', uptodate: 'Você está na versão mais nova', available: 'Atualizar para', downloading: 'Baixando', ready: 'Instalando…', error: 'Não deu pra atualizar agora' },
@@ -14,10 +24,10 @@
       names: { pitmenu: 'Menu de box (teclado)', standings: 'Classificação', relative: 'Relative', radar: 'Radar', flags: 'Bandeiras e punições', incidents: 'Incidentes', pitlimiter: 'Limitador do pit', sectors: 'Setores', fuel: 'Combustível', tires: 'Pneus (separado)', session: 'Sessão', delta: 'Delta', panel: 'Painel avançado', laplog: 'Log de voltas', fps: 'FPS', timetrial: 'Contra o relógio' },
       layout: 'Layout', prof: { default: 'Padrão', practice: 'Treino', qualify: 'Quali', race: 'Corrida' },
       profHint: 'Sem layout próprio, a sessão usa o Padrão. Clique num layout pra editar (cria uma cópia do Padrão).',
-      inUse: 'Em uso agora', padLearning: 'Aperte o botão no volante…', padAuto: 'Botão redondo do G29 (PS)', padOff: 'Só pelo teclado', padBtnN: 'Botão', padLearn: 'Aprender', padOffShort: 'Desligar', delProfile: 'Apagar este layout',
+      inUse: 'Em uso agora', padLearning: 'Aperte o botão no volante…', padAuto: 'Botão redondo do G29 (botão 25)', padOff: 'Só pelo teclado', padBtnN: 'Botão', padLearn: 'Aprender', padOffShort: 'Desligar', delProfile: 'Apagar este layout',
       copyFrom: 'Copiar tudo de', copyBtn: 'Copiar', copyTo: 'Copiar este overlay pro layout', copied: 'Copiado!',
       opt: {
-        padBtn: 'Botão do volante pra abrir/fechar (setinhas do volante controlam)', hotkey: 'Tecla pra abrir/fechar', keys: 'Navegar com', tcDown: 'TC − (mesma tecla ligada no iRacing)', tcUp: 'TC + (mesma tecla ligada no iRacing)', outOfCar: 'Mostrar fora do carro (box/garagem)', ttLaps: 'Voltas limpas exigidas', average: 'Média das voltas', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', flag: 'Bandeira do país', hideAfterFinish: 'Sumir ao sair do carro (ESC) depois da corrida', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', classTotals: 'Total de cada categoria no topo', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
+        padBtn: 'Botão do volante que abre/fecha o menu (as setinhas do G29 mexem nas opções)', hotkey: 'Tecla pra abrir/fechar', keys: 'Navegar com', tcDown: 'TC − (mesma tecla ligada no iRacing)', tcUp: 'TC + (mesma tecla ligada no iRacing)', outOfCar: 'Mostrar fora do carro (box/garagem)', ttLaps: 'Voltas limpas exigidas', average: 'Média das voltas', deltaRef: 'Comparar com', warnings: 'Aviso de volta inválida (treino/quali)', incWarnings: 'Aviso rápido de incidente (5 s)', flagStyle: 'Visual', flagSide: 'Lado da bandeira', license: 'Licença (A 3.2)', irating: 'iRating (2.8k)', brand: 'Marca do carro', flag: 'Bandeira do país', hideAfterFinish: 'Sumir ao sair do carro (ESC) depois da corrida', gap: 'Gap até o líder (sua classe)', irGain: 'Previsão de iRating (+/−)', tireCmp: 'Pneu em uso (seco/chuva)', classTotals: 'Total de cada categoria no topo', p2p: 'Push-to-pass restante', fastRepairs: 'Reparos rápidos usados', sectorsMode: 'Setores mostrados', style: 'Formato', incidentsSide: 'Incidentes do lado',
         hideWhenClear: 'Sumir quando não tiver carro perto', hideInQualify: 'Não mostrar no quali', opacity: 'Visibilidade', incidents: 'Mostrar incidentes',
         name: 'Nome da sessão', time: 'Tempo restante', laps: 'Voltas',
         sessionOptimal: 'Melhor otimizada da sessão', sessionBest: 'Melhor volta da sessão', predicted: 'Volta prevista', personalBest: 'Recorde pessoal',
@@ -133,6 +143,7 @@
     if (k === 'padBtn') {
       const txt = v === 'learning' ? t.padLearning : v === 'auto' ? t.padAuto : v === 'off' ? t.padOff : `${t.padBtnN} ${v}`;
       return `<div class="opt"><span class="on">${t.opt[k] || k}</span><span class="padv${v === 'learning' ? ' learning' : ''}">${txt}</span>
+        <div class="padinfo" id="padInfo">${padText()}</div>
         <div class="seg"><button data-learn="1">${t.padLearn}</button><button data-choice="padBtn" data-val="auto" data-id="${id}" class="${v === 'auto' ? 'sel' : ''}">G29</button><button data-choice="padBtn" data-val="off" data-id="${id}" class="${v === 'off' ? 'sel' : ''}">${t.padOffShort}</button></div></div>`;
     }
     if (CHOICES[k]) {

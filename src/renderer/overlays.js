@@ -391,9 +391,19 @@
       if (penalty === 'repair') reason = null; // carro danificado não precisa de motivo
       let penTx = penalty && t.penalty[penalty];
       // bandeira preta: o texto da faixa diz o que fazer agora (indo pro box / no pit lane / parado / saiu sem cumprir)
-      if (penalty === 'black' && t.penStage) { const st = f.stage || 'go'; penTx = [penTx[0], t.penStage[st] || penTx[1]]; }
-      if (penTx) parts.push(card(penalty, penTx, reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null, true));
-      else if (f.served && t.served) parts.push(card('green', t.served));
+      const st = f.stage || 'go'; const stall = f.stall || {};
+      const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+      if (penalty === 'black' && t.penStage) penTx = [penTx[0], t.penStage[st] || penTx[1]];
+      if (penalty === 'repair' && t.repStage) {
+        let line = t.repStage[st] || penTx[1];
+        if (st === 'inStall') line = stall.repairLeft > 0 ? t.repStage.inStall.replace('{t}', mmss(stall.repairLeft)) : stall.optRepairLeft > 0 ? t.repStage.optional.replace('{t}', mmss(stall.optRepairLeft)) : t.repStage.done;
+        penTx = [penTx[0], line];
+      }
+      // carro parado fora da vaga: o iRacing não conta a parada, então isso vem antes de tudo
+      if ((penalty === 'black' || penalty === 'repair') && stall.badPark && t.badPark) {
+        parts.push(card('black', [t.badPark[0] + ' · ' + (t.badPark[stall.badPark - 98] || ''), t.badPark[1]], null, true));
+      } else if (penTx) parts.push(card(penalty, penTx, penalty === 'black' && reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null, true));
+      else if (f.served && t.served) parts.push(card('green', f.servedKind === 'repair' && t.servedRepair ? t.servedRepair : t.served));
       // aviso de saída de pista / incidente embaixo das bandeiras
       let w = s.warning;
       if (!w && ctx.edit && s.sample) w = { kind: 'lapInvalid', inc: 0 };

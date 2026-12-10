@@ -1,7 +1,7 @@
 'use strict';
 // Lê os botões do volante (G29 e qualquer outro) pelo joystick do Windows (winmm), mesmo com o jogo na frente.
 // Só LÊ: não dá pra impedir o iRacing de ver o mesmo botão.
-let winmm = null; let koffi = null; let INFO = null; let failed = false;
+let winmm = null; let koffi = null; let INFO = null; let failed = false; let loadError = '';
 
 function load() {
   if (process.platform !== 'win32') return false;
@@ -13,9 +13,19 @@ function load() {
       dwSize: 'uint32_t', dwFlags: 'uint32_t', dwXpos: 'uint32_t', dwYpos: 'uint32_t', dwZpos: 'uint32_t', dwRpos: 'uint32_t',
       dwUpos: 'uint32_t', dwVpos: 'uint32_t', dwButtons: 'uint32_t', dwButtonNumber: 'uint32_t', dwPOV: 'uint32_t', dwReserved1: 'uint32_t', dwReserved2: 'uint32_t',
     });
+    koffi.struct('JOYCAPSA', {
+      wMid: 'uint16_t', wPid: 'uint16_t', szPname: koffi.array('char', 32, 'String'),
+      wXmin: 'uint32_t', wXmax: 'uint32_t', wYmin: 'uint32_t', wYmax: 'uint32_t', wZmin: 'uint32_t', wZmax: 'uint32_t',
+      wNumButtons: 'uint32_t', wPeriodMin: 'uint32_t', wPeriodMax: 'uint32_t', wRmin: 'uint32_t', wRmax: 'uint32_t',
+      wUmin: 'uint32_t', wUmax: 'uint32_t', wVmin: 'uint32_t', wVmax: 'uint32_t', wCaps: 'uint32_t', wMaxAxes: 'uint32_t',
+      wNumAxes: 'uint32_t', wMaxButtons: 'uint32_t', szRegKey: koffi.array('char', 32, 'String'), szOEMVxD: koffi.array('char', 260, 'String'),
+    });
     const w = koffi.load('winmm.dll');
-    winmm = { joyGetPosEx: w.func('uint32_t __stdcall joyGetPosEx(uint32_t id, _Inout_ JOYINFOEX *info)') };
-  } catch (e) { winmm = null; failed = true; }
+    winmm = {
+      joyGetPosEx: w.func('uint32_t __stdcall joyGetPosEx(uint32_t id, _Inout_ JOYINFOEX *info)'),
+      joyGetDevCapsA: w.func('uint32_t __stdcall joyGetDevCapsA(uintptr_t id, _Out_ JOYCAPSA *caps, uint32_t size)'),
+    };
+  } catch (e) { winmm = null; failed = true; loadError = String((e && e.message) || e); }
   return !!winmm;
 }
 
@@ -26,7 +36,7 @@ class Wheel {
   // onEvent({ type: 'button', n }) ou ({ type: 'pov', dir: 'up'|'down'|'left'|'right' }) — só na hora que aperta
   constructor(onEvent, reader) {
     this.onEvent = onEvent; this.reader = reader || null; // reader: só pros testes
-    this.ids = []; this.scanAt = 0; this.prev = {};
+    this.ids = []; this.names = []; this.scanAt = 0; this.prev = {}; this.onChange = null;
   }
 
   poll(now) {
@@ -35,7 +45,7 @@ class Wheel {
     if (now - this.scanAt > 3000) {
       this.scanAt = now; const ids = [];
       for (let id = 0; id < MAX_IDS; id++) if (this.read(id)) ids.push(id);
-      this.ids = ids;
+      if (ids.join() !== this.ids.join()) { this.ids = ids; this.names = ids.map((id) => this.caps(id)); if (this.onChange) this.onChange(); }
     }
     for (const id of this.ids) {
       const r = this.read(id);
@@ -48,6 +58,19 @@ class Wheel {
       else if (d && d === povDir(p.pov)) this.onEvent({ type: 'povHold', dir: d, id });
       this.prev[id] = r;
     }
+  }
+
+  caps(id) {
+    if (this.reader || !winmm) return { id, name: 'teste', buttons: 0 };
+    try {
+      const c = {};
+      const r = winmm.joyGetDevCapsA(id, c, 404);
+      return r === 0 ? { id, name: String(c.szPname || '').trim(), buttons: c.wNumButtons } : { id, name: `erro ${r}`, buttons: 0 };
+    } catch (e) { return { id, name: 'erro: ' + e.message, buttons: 0 }; }
+  }
+
+  status() {
+    return { platform: process.platform, loaded: !!winmm || !!this.reader, error: loadError, devices: this.names || [] };
   }
 
   read(id) {

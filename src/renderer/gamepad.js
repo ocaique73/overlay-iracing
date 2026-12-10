@@ -1,0 +1,48 @@
+'use strict';
+// Segunda forma de ler o volante (a primeira é o joystick do Windows, no processo principal):
+// a API de controles do Chromium. Manda os botões apertados e o direcional (setinhas do volante) pro main.
+(function () {
+  function start(send) {
+    if (!navigator.getGamepads || !send) return;
+    const prev = {}; let lastList = '';
+    // direcional no formato "hat" (volantes como o G29): um eixo que vai de -1 (cima) andando de 2/7 no sentido horário;
+    // solto ele fica acima de 1 (~1.28)
+    const hatDir = (v) => {
+      if (typeof v !== 'number' || v > 1.05 || v < -1.05) return null;
+      const k = Math.round((v + 1) * 3.5) % 8;
+      return ['up', 'up', 'right', 'down', 'down', 'down', 'left', 'up'][k] || null;
+    };
+    const dirOf = (g) => {
+      if (g.mapping === 'standard') {
+        const b = g.buttons;
+        if (b[12] && b[12].pressed) return 'up'; if (b[13] && b[13].pressed) return 'down';
+        if (b[14] && b[14].pressed) return 'left'; if (b[15] && b[15].pressed) return 'right';
+        return null;
+      }
+      // eixo do direcional: o que estava parado acima de 1 (solto) quando a gente começou a ler
+      const p = prev[g.index];
+      return p && p.hatAxis >= 0 ? hatDir(g.axes[p.hatAxis]) : null;
+    };
+    setInterval(() => {
+      let pads = [];
+      try { pads = Array.from(navigator.getGamepads() || []).filter(Boolean); } catch (e) { return; }
+      const list = pads.map((g) => `${g.index}:${g.id} (${g.buttons.length} botões, ${g.axes.length} eixos, ${g.mapping || 'sem padrão'})`).join(' | ');
+      if (list !== lastList) { lastList = list; send({ type: 'devices', list }); }
+      for (const g of pads) {
+        const p = prev[g.index] || { b: [], dir: null, hatAxis: -1 };
+        if (p.hatAxis < 0) { const i = g.axes.findIndex((v) => v > 1.05 && v < 1.5); if (i >= 0) p.hatAxis = i; }
+        g.buttons.forEach((b, i) => {
+          const on = !!(b && b.pressed);
+          if (on && !p.b[i]) send({ type: 'button', n: i + 1, id: 'gp' + g.index });
+          p.b[i] = on;
+        });
+        prev[g.index] = p;
+        const d = dirOf(g);
+        if (d && d !== p.dir) send({ type: 'pov', dir: d, id: 'gp' + g.index });
+        else if (d && d === p.dir) send({ type: 'povHold', dir: d, id: 'gp' + g.index });
+        p.dir = d;
+      }
+    }, 16);
+  }
+  window.PadReader = { start };
+})();

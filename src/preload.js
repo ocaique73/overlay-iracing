@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   dragStart: (id, mode) => ipcRenderer.send('overlay:drag-start', { id, mode }),
   dragEnd: (id) => ipcRenderer.send('overlay:drag-end', { id }),
   logosDir: () => ipcRenderer.invoke('app:logos-dir'),
+  padEvent: (e) => ipcRenderer.send('pad:event', e),
 });
 
 contextBridge.exposeInMainWorld('panelAPI', {
@@ -20,6 +21,8 @@ contextBridge.exposeInMainWorld('panelAPI', {
   setEnabled: (id, enabled) => ipcRenderer.send('panel:set-enabled', { id, enabled }),
   setOption: (id, key, value) => ipcRenderer.send('panel:set-option', { id, key, value }),
   learnPad: () => ipcRenderer.send('panel:pad-learn'),
+  padEvent: (e) => ipcRenderer.send('pad:event', e),
+  onPad: (cb) => ipcRenderer.on('panel:pad', (e, s) => cb(s)),
   setScale: (id, scale) => ipcRenderer.send('panel:set-scale', { id, scale }),
   reset: (id) => ipcRenderer.send('panel:reset-overlay', { id }),
   setLocked: (v) => ipcRenderer.send('panel:set-locked', v),

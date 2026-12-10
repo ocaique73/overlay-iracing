@@ -97,6 +97,16 @@ const order = (st) => st.classes[0].drivers.map((d) => d.idx).join(',');
   step(6, 0x10000, true, false); step(7, 0x10000, true, true); step(8, 0x4, true, false); step(14, 0x4, false, false);
   check('passos da punição', seq.join(' ') === 'go pitRoad go notServed pitRoad inStall cumprida -', seq.join(' '));
 }
+// 7b) reparo obrigatório (bola laranja) e carro fora da vaga
+{
+  const b = new StateBuilder(); const seq = [];
+  const REP = 0x100000;
+  const step = (k, flag, onPit, stall, extra) => { const st = b.build(tel(Object.assign({ SessionTime: 3000 + k, SessionFlags: flag, OnPitRoad: onPit, PlayerCarInPitStall: stall, CarIdxLapDistPct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], CarIdxLap: Array(N).fill(4), CarIdxLapCompleted: Array(N).fill(3) }, extra || {})), session('Race'), { nowMs: k * 1000 }); seq.push(st.flags.served ? 'feito:' + st.flags.servedKind : (st.flags.stage || '-') + (st.flags.stall.badPark ? '!' + st.flags.stall.badPark : '') + (st.flags.stall.repairLeft ? '@' + Math.round(st.flags.stall.repairLeft) : '')); };
+  step(0, 0x10000 | REP, false, false); step(1, 0x10000 | REP, true, false); step(2, 0x10000 | REP, true, false, { PlayerCarPitSvStatus: 102 });
+  step(3, 0x10000 | REP, true, true, { PitRepairLeft: 120 }); step(4, REP, true, true, { PitRepairLeft: 100 }); step(6, REP, false, false); step(9, REP, false, false);
+  step(10, REP, true, true, { PitRepairLeft: 30 }); step(11, 0x4, true, false);
+  check('reparo: fora da vaga, reparando, saiu antes, voltou, feito', seq.join(' ') === 'go pitRoad pitRoad!102 inStall@120 inStall@100 go notServed inStall@30 feito:repair', seq.join(' '));
+}
 // 8) relógio da sessão: acaba o tempo, iRacing começa a contar a desaceleração -> fica em 0:00
 {
   const b = new StateBuilder(); const ses = session('Race'); ses.SessionInfo.Sessions[1].SessionTime = '1200.0000 sec';

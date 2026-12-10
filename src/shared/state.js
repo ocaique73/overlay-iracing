@@ -672,13 +672,22 @@
       // então o aviso acompanha o que você está fazendo: indo pro box, no pit lane, parado no box,
       // saiu sem cumprir, ou cumprida.
       const onPitNow = !!t.OnPitRoad; const inStall = !!t.PlayerCarInPitStall;
-      if (penalty === 'black') {
+      // a mesma lógica vale pro reparo obrigatório (bola laranja): entrar, parar e esperar o reparo acabar
+      if (penalty === 'black' || penalty === 'repair') {
+        if (pen.kind !== penalty) { pen.kind = penalty; pen.wasInPit = false; pen.leftPitAt = null; }
         if (onPitNow) { pen.wasInPit = true; pen.leftPitAt = null; } else if (pen.wasInPit && pen.leftPitAt === null) pen.leftPitAt = sessionTime;
         pen.stage = inStall ? 'inStall' : onPitNow ? 'pitRoad' : (pen.wasInPit && sessionTime - pen.leftPitAt > 2 ? 'notServed' : 'go');
       } else {
-        if (pen.last === 'black' && pen.wasInPit) pen.servedAt = sessionTime;
-        pen.wasInPit = false; pen.leftPitAt = null; pen.stage = null;
+        if ((pen.last === 'black' || pen.last === 'repair') && pen.wasInPit) { pen.servedAt = sessionTime; pen.servedKind = pen.last; }
+        pen.wasInPit = false; pen.leftPitAt = null; pen.stage = null; pen.kind = null;
       }
+      // parado no box: o iRacing diz se o carro está mal estacionado (aí não conta) e quanto falta de reparo
+      const svStatus = num(t.PlayerCarPitSvStatus, 0);
+      const stall = {
+        badPark: svStatus >= 100 && svStatus <= 104 ? svStatus : 0, // 100 muito à esquerda, 101 direita, 102 frente, 103 atrás, 104 torto
+        repairLeft: Math.max(0, num(t.PitRepairLeft, 0)), optRepairLeft: Math.max(0, num(t.PitOptRepairLeft, 0)),
+        serviceOn: svStatus === 1,
+      };
       pen.last = penalty;
 
       const primaryOrder = ['checkered', 'red', 'white', 'yellowWaving', 'cautionWaving', 'caution', 'yellow', 'debris', 'blue', 'green'];
@@ -1037,7 +1046,7 @@
         radar,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
-        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5 },
+        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         timetrial: this.tt ? { active: true, mode: this.tt.mode,
           bestLap: this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1),

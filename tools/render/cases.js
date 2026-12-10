@@ -93,6 +93,12 @@
     pit: Object.assign({}, race.pit, { service: { flags: 0x0f | 0x10, fuel: 18, compound: 0, tires: [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: 4 } }),
     pitMenu: { open: true, sel: 2, rows: ['fuel', 'fuelNeed', 'tires', 'fr', 'ws', 'tc'], vals: { fuel: 18, fuelNeed: 16, tires: 1, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
   });
+  const fl = (pen, stage, stall, extra) => Object.assign({}, race, { flags: Object.assign({ list: [], primary: null, penalty: pen, reason: null, stage, served: false, stall: Object.assign({ badPark: 0, repairLeft: 0, optRepairLeft: 0 }, stall || {}) }, extra || {}) });
+  add('Punição: indo pro box', 'flags', 420, 110, fl('black', 'go'));
+  add('Punição: saiu antes', 'flags', 420, 110, fl('black', 'notServed'));
+  add('Reparo: parado, faltando 1:52', 'flags', 420, 110, fl('repair', 'inStall', { repairLeft: 112 }));
+  add('Parado fora da vaga', 'flags', 420, 110, fl('black', 'inStall', { badPark: 102 }));
+  add('Reparo feito', 'flags', 420, 110, fl(null, null, {}, { served: true, servedKind: 'repair' }));
   add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 

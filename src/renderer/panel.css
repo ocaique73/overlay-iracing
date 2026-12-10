@@ -107,3 +107,4 @@ main > * { flex-shrink: 0; }
 .padv { font-size: 12px; color: #cfd5de; margin-right: 8px; }
 .padv.learning { color: #4aa3ff; animation: padblink 1s ease-in-out infinite; }
 @keyframes padblink { 50% { opacity: .5; } }
+.padinfo { font-size: 11px; color: #8a93a0; margin: 2px 0 4px; }
