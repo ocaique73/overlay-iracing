@@ -386,6 +386,25 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('menu: combustível não passa do que cabe no tanque', sent.length > 0 && sent[sent.length - 1][1] === 10, JSON.stringify(sent.slice(-2)));
 }
 
+// pneu de chuva automático ao entrar no pit lane
+{
+  const { PitMenu, CMD } = require('../src/main/pitmenu');
+  const sent = []; const pm = new PitMenu((c, v) => sent.push([c, v]));
+  const mk = (onPit, tip, flags, cmp) => ({ pit: { onPitRoad: onPit, service: { flags, fuel: 0, compound: cmp, tires: [{ idx: 0, name: 'Hard' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: null } }, fuel: {}, weather: { tireTip: tip } });
+  let st = mk(false, 'wantWet', 0x3f, 0); pm.update(st, 0); pm.autoTyres(st, 0);
+  st = mk(true, 'wantWet', 0x3f, 0); pm.update(st, 100); pm.autoTyres(st, 100);
+  check('chuva: ao entrar no pit lane pede os 4 de chuva', JSON.stringify(sent) === JSON.stringify([[CMD.tc, 1], [CMD.lf, 0], [CMD.rf, 0], [CMD.lr, 0], [CMD.rr, 0]]), JSON.stringify(sent));
+  check('chuva: avisa na tela', pm.view().notice === 'autoWet');
+  sent.length = 0; st = mk(true, 'wantWet', 0x3f, 1); pm.update(st, 200); pm.autoTyres(st, 200);
+  check('chuva: não repete dentro do pit lane', sent.length === 0);
+  const pm2 = new PitMenu((c, v) => sent.push([c, v])); pm2.setOptions({ autoWet: false });
+  st = mk(false, 'wantWet', 0x3f, 0); pm2.update(st, 0); pm2.autoTyres(st, 0); st = mk(true, 'wantWet', 0x3f, 0); pm2.update(st, 100); pm2.autoTyres(st, 100);
+  check('chuva: desligado no painel não mexe', sent.length === 0);
+  const pm3 = new PitMenu((c, v) => sent.push([c, v]));
+  st = mk(false, null, 0x3f, 0); pm3.update(st, 0); pm3.autoTyres(st, 0); st = mk(true, null, 0x3f, 0); pm3.update(st, 100); pm3.autoTyres(st, 100);
+  check('chuva: pista seca não mexe', sent.length === 0);
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

@@ -29,7 +29,7 @@ class PitMenu {
     this.send = send || (() => {});
     this.key = key || (() => false);
     this.open = false; this.sel = 0; this.lastAt = 0;
-    this.pend = {}; this.st = null; this.opts = {};
+    this.pend = {}; this.st = null; this.opts = {}; this.prevPitRoad = false; this.notice = null;
   }
 
   setOptions(o) { this.opts = o || {}; }
@@ -46,6 +46,24 @@ class PitMenu {
       const p = this.pend[k];
       if (now - p.at > PEND_MS || (sv && this.actual(k) === p.v)) delete this.pend[k];
     }
+  }
+
+  // Pista molhada e você de pneu seco: ao entrar no pit lane, pede sozinho os 4 de chuva
+  // (o iRacing NÃO troca o composto sozinho — se ninguém mudar, ele põe seco de novo).
+  autoTyres(state, now) {
+    const onPit = !!(state && state.pit && state.pit.onPitRoad);
+    const entered = onPit && !this.prevPitRoad;
+    this.prevPitRoad = onPit;
+    if (!entered || !this.st || this.opts.autoWet === false) return false;
+    const w = state.weather || {}; const sv = this.st.pit.service;
+    const wet = (sv.tires || []).find((x) => /wet|rain/i.test(x.name));
+    if (!wet || w.tireTip !== 'wantWet') return false;
+    if (this.value('tires') === wet.idx) return false; // já está pedido
+    this.send(CMD.tc, wet.idx);
+    this.send(CMD.lf, 0); this.send(CMD.rf, 0); this.send(CMD.lr, 0); this.send(CMD.rr, 0);
+    this.pend.tires = { v: wet.idx, at: now };
+    this.notice = { key: 'autoWet', until: now + 8000 };
+    return true;
   }
 
   // valor que o iRacing diz que está pedido agora
@@ -171,12 +189,13 @@ class PitMenu {
 
   // o que o overlay desenha
   view() {
-    if (!this.st) return { open: false, rows: [] };
+    const notice = this.notice && this.now < this.notice.until ? this.notice.key : null;
+    if (!this.st) return { open: false, rows: [], notice };
     const rows = this.rows();
     const vals = {};
     for (const id of rows) vals[id] = id === 'fuelNeed' ? this.fuelNeed() : this.value(id);
     return {
-      open: this.open, sel: Math.min(this.sel, Math.max(0, rows.length - 1)), rows, vals,
+      notice, open: this.open, sel: Math.min(this.sel, Math.max(0, rows.length - 1)), rows, vals,
       pending: Object.keys(this.pend), tcKeys: !!(this.opts.tcUp && this.opts.tcUp !== 'off' && this.opts.tcDown && this.opts.tcDown !== 'off'),
     };
   }

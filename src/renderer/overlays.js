@@ -796,7 +796,11 @@
   const pitmenu = {
     render(el, s, ctx) {
       const pm = s.pitMenu && s.pitMenu.open ? s.pitMenu : (ctx.edit ? SAMPLE_PM : null);
-      if (!pm) { el.innerHTML = ''; return; }
+      if (!pm) {
+        const n = s.pitMenu && s.pitMenu.notice;
+        el.innerHTML = n ? `<div class="pm pm-notice">${esc((ctx.t.pm || {})[n] || n)}</div>` : '';
+        return;
+      }
       const t = ctx.t.pm || {}; const f = s.fuel || {}; const sv = (s.pit && s.pit.service) || {};
       const tires = sv.tires && sv.tires.length ? sv.tires : [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }];
       const cmpName = (idx) => { const x = tires.find((y) => y.idx === idx); const n = x ? x.name : String(idx); return /wet|rain/i.test(n) ? (t.wet || 'Chuva') : /^(dry|allpurpose)$/i.test(n) ? (t.dry || 'Seco') : n; };

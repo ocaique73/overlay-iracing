@@ -269,7 +269,7 @@ function padInfoPush() {
   const st = wheel.status();
   const devs = st.devices.map((d) => `${d.name || '?'} (${d.buttons} botões)`);
   if (!devs.length && padDiag.gp) devs.push(padDiag.gp.replace(/^\d+:/, ''));
-  const info = { devices: devs, none: 'nenhum volante encontrado', last: padDiag.last, lastLbl: 'último botão:' };
+  const info = { devices: devs, none: 'nenhum volante encontrado', last: padDiag.last, lastLbl: 'último:' };
   if (panelWin && !panelWin.isDestroyed()) panelWin.webContents.send('panel:pad', info);
   try {
     const txt = [`Overlay iRacing ${app.getVersion()} · ${new Date().toLocaleString()}`,
@@ -286,6 +286,7 @@ const padSeen = {};
 function onPadEvent(ev) {
   const now = Date.now();
   if (ev.type === 'devices') { padDiag.gp = ev.list || ''; padInfoPush(); return; }
+  if (ev.type === 'info') { padDiag.events.push(`${new Date(now).toLocaleTimeString()} ${ev.src || ''} ${String(ev.text || '').slice(0, 120)}`); if (padDiag.events.length > 60) padDiag.events.shift(); padInfoPush(); return; }
   // o mesmo aperto pode chegar pelos dois caminhos (Windows e Chromium): conta só uma vez
   const key = ev.type === 'button' ? 'b' + ev.n : ev.type + ev.dir;
   if (ev.type !== 'povHold') {
@@ -293,7 +294,8 @@ function onPadEvent(ev) {
     padSeen[key] = { at: now, src: ev.src || 'winmm' };
     padDiag.events.push(`${new Date(now).toLocaleTimeString()} ${ev.src || 'winmm'} ${ev.type === 'button' ? 'botão ' + ev.n : 'direcional ' + ev.dir}`);
     if (padDiag.events.length > 60) padDiag.events.shift();
-    if (ev.type === 'button') { padDiag.last = String(ev.n); padInfoPush(); }
+    padDiag.last = ev.type === 'button' ? String(ev.n) : 'direcional ' + ev.dir;
+    padInfoPush();
   } else if (ev.src && padSeen.holdSrc && padSeen.holdSrc !== ev.src && now - padSeen.holdAt < 100) return;
   if (ev.type === 'povHold') { padSeen.holdSrc = ev.src || 'winmm'; padSeen.holdAt = now; }
   handlePad(ev);
@@ -428,6 +430,7 @@ function tick() {
   // fora do jogo (outro programa na frente) o menu fecha e as teclas voltam pro Windows
   const pmOk = state.connected !== false && !state.sample && !state.hidden && !state.outOfCar;
   pitMenu.update(pmOk ? state : null, now);
+  if (pmOk && (status === 'connected' || status === 'demo')) pitMenu.autoTyres(state, now);
   pmActive = pmOk && (status === 'connected' || status === 'demo');
   pitMenuKeys(pmActive);
   if (padLearnUntil && now > padLearnUntil) { padLearnUntil = 0; setPadBtnAll(padLearnPrev || 'auto'); }

@@ -2,13 +2,13 @@
 // Segunda forma de ler o volante (a primeira é o joystick do Windows, no processo principal):
 // a API de controles do Chromium. Manda os botões apertados e o direcional (setinhas do volante) pro main.
 (function () {
-  function start(send) {
+  function start(send, diag) {
     if (!navigator.getGamepads || !send) return;
     const prev = {}; let lastList = '';
     // direcional no formato "hat" (volantes como o G29): um eixo que vai de -1 (cima) andando de 2/7 no sentido horário;
     // solto ele fica acima de 1 (~1.28)
     const hatDir = (v) => {
-      if (typeof v !== 'number' || v > 1.05 || v < -1.05) return null;
+      if (typeof v !== 'number' || v > 1.01 || v < -1.01) return null;
       const k = Math.round((v + 1) * 3.5) % 8;
       return ['up', 'up', 'right', 'down', 'down', 'down', 'left', 'up'][k] || null;
     };
@@ -30,7 +30,15 @@
       if (list !== lastList) { lastList = list; send({ type: 'devices', list }); }
       for (const g of pads) {
         const p = prev[g.index] || { b: [], dir: null, hatAxis: -1 };
-        if (p.hatAxis < 0) { const i = g.axes.findIndex((v) => v > 1.05 && v < 1.5); if (i >= 0) p.hatAxis = i; }
+        // o direcional (hat) é o único eixo que sai de -1..1 quando está solto
+        if (p.hatAxis < 0) { const i = g.axes.findIndex((v) => Math.abs(v) > 1.01); if (i >= 0) { p.hatAxis = i; send({ type: 'info', text: `direcional achado no eixo ${i} (solto = ${g.axes[i].toFixed(3)})` }); } }
+        // diagnóstico (só no painel): eixos que mudam muito, pra achar o direcional se ele for diferente
+        if (diag) {
+          p.ax = p.ax || g.axes.slice(); p.axAt = p.axAt || [];
+          g.axes.forEach((v, i) => {
+            if (Math.abs(v - p.ax[i]) > 0.25 && !(p.axAt[i] > Date.now() - 1000)) { p.axAt[i] = Date.now(); send({ type: 'info', text: `eixo ${i}: ${p.ax[i].toFixed(3)} → ${v.toFixed(3)}` }); p.ax[i] = v; }
+          });
+        }
         g.buttons.forEach((b, i) => {
           const on = !!(b && b.pressed);
           if (on && !p.b[i]) send({ type: 'button', n: i + 1, id: 'gp' + g.index });

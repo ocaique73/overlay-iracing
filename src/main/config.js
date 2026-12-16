@@ -30,7 +30,7 @@ const OVERLAYS = {
     options: { outOfCar: true, ttLaps: 'auto', average: true } },
   // menu de box pelo teclado: abre com a tecla escolhida, setas mudam o pedido de pit
   pitmenu: { w: 300, h: 262, enabled: true, pos: { cx: 0.5, cy: 0.66 },
-    options: { outOfCar: false, padBtn: 'auto', hotkey: 'Ctrl+Shift+P', keys: 'arrows', tcDown: 'off', tcUp: 'off' } },
+    options: { outOfCar: false, autoWet: true, padBtn: 'auto', hotkey: 'Ctrl+Shift+P', keys: 'arrows', tcDown: 'off', tcUp: 'off' } },
 };
 
 const PROFILE_KEYS = ['practice', 'qualify', 'race'];
