@@ -85,12 +85,12 @@ class PitMenu {
   rows() {
     if (!this.st) return [];
     const sv = this.st.pit.service; const f = this.st.fuel || {};
-    const r = [];
-    if (f.max > 0) { r.push('fuel'); r.push('fuelNeed'); }
-    r.push('tires');
+    // ordem: o que mais se mexe primeiro (pneu), combustível por último (normalmente já vem acertado da largada)
+    // TC fica fora: o jeito certo é ligar a rodinha do volante direto no iRacing (TractionControlInc/Dec)
+    const r = ['tires'];
     if (sv.frAvail !== 0) r.push('fr'); // 0 = acabaram (ou a sessão não permite)
     r.push('ws');
-    if (sv.tc !== null && sv.tc !== undefined) r.push('tc');
+    if (f.max > 0) { r.push('fuel'); r.push('fuelNeed'); }
     return r;
   }
 

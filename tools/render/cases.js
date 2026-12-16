@@ -91,7 +91,7 @@
   const pmState = Object.assign({}, race, {
     fuel: { level: 18.4, max: 100, perLap: 2.46, lapsLeft: 7.5, lapsToGo: 12.6, toFinish: -12.6 },
     pit: Object.assign({}, race.pit, { service: { flags: 0x0f | 0x10, fuel: 18, compound: 0, tires: [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: 4 } }),
-    pitMenu: { open: true, sel: 2, rows: ['fuel', 'fuelNeed', 'tires', 'fr', 'ws', 'tc'], vals: { fuel: 18, fuelNeed: 16, tires: 1, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
+    pitMenu: { open: true, sel: 2, rows: ['tires', 'fr', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 18, fuelNeed: 16, tires: 1, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
   });
   const fl = (pen, stage, stall, extra) => Object.assign({}, race, { flags: Object.assign({ list: [], primary: null, penalty: pen, reason: null, stage, served: false, stall: Object.assign({ badPark: 0, repairLeft: 0, optRepairLeft: 0 }, stall || {}) }, extra || {}) });
   add('Punição: indo pro box', 'flags', 420, 110, fl('black', 'go'));

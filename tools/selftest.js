@@ -353,28 +353,26 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   pm.update(mk({}), now);
   check('menu: começa fechado', !pm.view().open);
   pm.toggle(now);
-  check('menu: linhas do carro', pm.view().rows.join(',') === 'fuel,fuelNeed,tires,fr,ws,tc', pm.view().rows.join(','));
-  pm.change(1, now += 300); check('menu: + combustível manda 1 L', JSON.stringify(sent.pop()) === JSON.stringify([CMD.fuel, 1]));
+  check('menu: linhas do carro (pneu primeiro, combustível por último)', pm.view().rows.join(',') === 'tires,fr,ws,fuel,fuelNeed', pm.view().rows.join(','));
+  const go = (id) => { pm.sel = pm.rows().indexOf(id); };
+  go('fuel'); pm.change(1, now += 300); check('menu: + combustível manda 1 L', JSON.stringify(sent.pop()) === JSON.stringify([CMD.fuel, 1]));
   pm.update(mk({ flags: 0x0f | 0x10, fuel: 1 }), now += 50); // iRacing confirmou
   pm.change(-1, now += 300); check('menu: voltar pra 0 L limpa o combustível', JSON.stringify(sent.pop()) === JSON.stringify([CMD.clearFuel, 0]));
-  pm.move(1, now); pm.change(1, now += 300);
+  go('fuelNeed'); pm.change(1, now += 300);
   check('menu: "p/ terminar" põe o que falta + 1 volta', JSON.stringify(sent.pop()) === JSON.stringify([CMD.fuel, 15]), JSON.stringify(sent));
   pm.update(mk({ flags: 0x0f | 0x10, fuel: 15 }), now += 50);
-  pm.move(1, now); sent.length = 0; pm.change(1, now += 300); // pneus: os 4 de seco → os 4 de chuva
+  go('tires'); sent.length = 0; pm.change(1, now += 300); // pneus: os 4 de seco → os 4 de chuva
   check('menu: pneus = composto de chuva nos 4', JSON.stringify(sent) === JSON.stringify([[CMD.tc, 1], [CMD.lf, 0], [CMD.rf, 0], [CMD.lr, 0], [CMD.rr, 0]]), JSON.stringify(sent));
   check('menu: mostra o pedido antes do iRacing confirmar', pm.view().vals.tires === 1);
   pm.update(mk({ flags: 0x1f, fuel: 15, compound: 1 }), now += 50);
   check('menu: confirmado pelo iRacing', pm.view().pending.length === 0 && pm.view().vals.tires === 1);
   sent.length = 0; pm.change(1, now += 300);
   check('menu: pneus → não trocar', JSON.stringify(sent) === JSON.stringify([[CMD.clearTires, 0]]), JSON.stringify(sent));
-  pm.move(1, now); sent.length = 0; pm.change(1, now += 300);
+  go('fr'); sent.length = 0; pm.change(1, now += 300);
   check('menu: liga reparo rápido', JSON.stringify(sent) === JSON.stringify([[CMD.fr, 0]]));
-  pm.move(1, now); sent.length = 0; pm.change(1, now += 300);
+  go('ws'); sent.length = 0; pm.change(1, now += 300);
   check('menu: liga tear-off', JSON.stringify(sent) === JSON.stringify([[CMD.ws, 0]]));
-  pm.move(1, now); pm.change(1, now += 300);
-  check('menu: TC sem tecla escolhida não aperta nada', keys.length === 0);
-  pm.setOptions({ tcUp: ']', tcDown: '[' }); pm.change(1, now += 300); pm.change(-1, now += 300);
-  check('menu: TC aperta as teclas escolhidas', keys.join('') === '][');
+  check('menu: TC fora do menu (vai na rodinha pelo iRacing)', !pm.rows().includes('tc'));
   pm.update(mk({}), now += 13000);
   check('menu: fecha sozinho depois de 12 s parado', !pm.view().open);
   pm.toggle(now); pm.update(null, now += 16);
@@ -382,6 +380,7 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   // segurando a tecla: acelera de 5 em 5 e não passa do tanque
   const pm2 = new PitMenu((c, v) => sent.push([c, v])); sent.length = 0; now = 0;
   pm2.update(mk({ flags: 0 }, { level: 90 }), now); pm2.toggle(now);
+  pm2.sel = pm2.rows().indexOf('fuel');
   for (let k = 0; k < 30; k++) { pm2.change(1, now += 60); pm2.update(mk({ flags: 0 }, { level: 90 }), now); }
   check('menu: combustível não passa do que cabe no tanque', sent.length > 0 && sent[sent.length - 1][1] === 10, JSON.stringify(sent.slice(-2)));
 }

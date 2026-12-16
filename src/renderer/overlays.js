@@ -792,7 +792,7 @@
 
   // ======================= MENU DE BOX =======================
   // Abre com a tecla escolhida no painel; ↑↓ escolhe a linha, ←→ muda. Some sozinho depois de 12 s parado.
-  const SAMPLE_PM = { open: true, sel: 0, rows: ['fuel', 'fuelNeed', 'tires', 'fr', 'ws', 'tc'], vals: { fuel: 24, fuelNeed: 31, tires: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
+  const SAMPLE_PM = { open: true, sel: 0, rows: ['tires', 'fr', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 24, fuelNeed: 31, tires: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
   const pitmenu = {
     render(el, s, ctx) {
       const pm = s.pitMenu && s.pitMenu.open ? s.pitMenu : (ctx.edit ? SAMPLE_PM : null);
