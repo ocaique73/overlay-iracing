@@ -60,7 +60,11 @@
       if (this.time - this.playerLastAt > 0.8) this.playerLastShown = p.last;
       const side = this.cars[4];
       const phase = (this.time % 20) / 20;
-      side.dist = p.dist + (phase < 0.5 ? (Math.sin(this.time) * 3) / this.trackLen : 30 / this.trackLen);
+      // demonstração do spotter: um carro passa devagar pela direita, depois outro pela esquerda
+      const pass = (ph) => ((ph * 2 % 1) * 14 - 7) / this.trackLen; // de 7 m atrás até 7 m na frente
+      side.dist = p.dist + (phase < 0.5 ? pass(phase) : 30 / this.trackLen);
+      const sideL = this.cars[8];
+      if (sideL) sideL.dist = p.dist + (phase >= 0.5 ? pass(phase) : -40 / this.trackLen);
       const behind = this.cars[6];
       behind.dist = p.dist - (8 + Math.sin(this.time / 2) * 3) / this.trackLen;
     }
@@ -85,6 +89,8 @@
       const p = this.cars[this.player];
       const rel = this.cars[4].dist - p.dist;
       const sideNow = Math.abs(rel * this.trackLen) < 5;
+      const relL = this.cars[8] ? this.cars[8].dist - p.dist : 1;
+      const sideL = Math.abs(relL * this.trackLen) < 5;
       const cyc = (this.time % 40);
       let flags = 0x4;
       if (cyc > 10 && cyc < 18) flags = 0x8;
@@ -99,7 +105,7 @@
         CarIdxClassPosition: cpos, CarIdxLastLapTime: last, CarIdxBestLapTime: best,
         CarIdxOnPitRoad: pit, CarIdxTrackSurface: surf,
         CarIdxTireCompound: this.cars.map((c, i) => (i % 7 === 3 ? 1 : 0)), CarIdxP2P_Count: this.cars.map(() => -1), CarIdxFastRepairsUsed: this.cars.map((c, i) => (i % 5 === 2 ? 1 : 0)),
-        CarLeftRight: sideNow ? (rel >= 0 ? 3 : 3) : 1,
+        CarLeftRight: sideNow && sideL ? 4 : sideNow ? 3 : sideL ? 2 : 1,
         Lap: lap[this.player], LapCompleted: lapc[this.player], LapLastLapTime: this.playerLastShown, LapBestLapTime: p.best,
         LapCurrentLapTime: (p.dist - Math.floor(p.dist)) * p.lapTime * (1 + Math.sin(this.time / 9) * 0.006), SessionState: 4,
         LapDeltaToBestLap: Math.sin(this.time / 3) * 0.6, LapDeltaToBestLap_OK: true,
