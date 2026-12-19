@@ -109,7 +109,8 @@
         { idx: 91, rel: -0.01, gap: -0.5, pos: 3, name: 'Kai Mori', classColor: '#8a5cff', carName: 'porsche 963', lapState: 1 }]);
     st.isRace = true; return st;
   })();
-  add('Classificação: gap pro líder + diferença pra mim + carros na pista entre nós', 'standings', 470, 330, relState, { gap: true, interval: true, tireCmp: true });
+  add('Classificação: diferença pra mim + carros na pista entre nós', 'standings', 420, 330, relState, { gapMode: 'me', onTrack: true, tireCmp: true });
+  add('Classificação: gap pro líder', 'standings', 420, 330, relState, { gapMode: 'leader', tireCmp: true });
   add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 

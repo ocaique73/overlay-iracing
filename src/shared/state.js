@@ -738,7 +738,8 @@
       const lastNow = num(t.LapLastLapTime, -1);
       const fuel = num(t.FuelLevel, -1);
       const onPitRoad = !!t.OnPitRoad || !!(player && player.onPit);
-      const own = this.deltaTick(player, num(t.LapCurrentLapTime, -1), sessionTime, onPitRoad);
+      const raceStart = isRace && num(t.SessionState, 0) === 4 && this.progFix && this.progFix.greenAt !== null && sessionTime - this.progFix.greenAt < 20;
+      const own = this.deltaTick(player, num(t.LapCurrentLapTime, -1), sessionTime, onPitRoad, raceStart);
       if (num(t.PlayerTrackSurface, 3) === 0) this.lapOffTrack = true;
       if (onPitRoad) { this.fuelLapDirty = true; this.lapHadPit = true; }
       // primeira leitura da sessão: o tempo que já está lá é de antes (não é volta nova)
@@ -1105,9 +1106,12 @@
     // Visto no log real: depois de cruzar a linha o iRacing ainda continua contando o relógio da volta
     // anterior por ~1,5 s (LapCurrentLapTime só zera depois). Nesse intervalo não grava nada e o delta
     // fica parado no valor com que você cruzou a linha (o resultado da volta).
-    deltaTick(player, curTime, sessionTime, onPit) {
+    deltaTick(player, curTime, sessionTime, onPit, raceStart) {
       if (!player || player.pct < 0) { this.trace = null; this.prevPct = -1; this.lineCrossAt = undefined; return null; }
       const pct = player.pct;
+      // largada: o grid costuma ficar DEPOIS da linha, então a 1ª volta não começa cruzando a linha.
+      // Grava desde a bandeira verde: a 1ª volta vira referência e o delta já aparece na 2ª volta.
+      if (!this.trace && raceStart && !onPit && pct < 0.1) this.trace = { pts: [], ok: true, hold: false, lineAt: sessionTime };
       if (this.prevPct >= 0 && pct < this.prevPct - 0.5) {
         // tempo da volta medido por nós (hora exata em que cruzou a linha). Serve pra volta inválida,
         // que o iRacing não publica (manda -1), continuar aparecendo no lap log (riscada).

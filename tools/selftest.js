@@ -417,6 +417,20 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('classificação perto do topo: lista sem buraco', show(30, 6, 10) === '1,2,3,4,5,6,7,8,9,10', show(30, 6, 10));
 }
 
+// delta na corrida: grid depois da linha → a 1ª volta já vira referência, delta aparece na 2ª volta
+{
+  const b = new StateBuilder(); const ses = session('Race'); let T = 5000; let st; let last = -1; let done = 0;
+  const run = (state, secs, f) => { for (let k = 0; k < secs * 60; k++) { T += 1 / 60; st = b.build(tel(Object.assign({ SessionNum: 1, SessionTime: T, SessionState: state, LapLastLapTime: last, LapCompleted: done }, f(k / 60))), ses, { nowMs: T * 1000 }); } };
+  const pos = (pct, cur) => ({ LapCurrentLapTime: cur, CarIdxLapDistPct: [0.03, 0.025, pct, 0.015, 0.01, 0.005], CarIdxLap: Array(N).fill(done + 1), CarIdxLapCompleted: Array(N).fill(done) });
+  run(3, 3, () => pos(0.02, 0)); // grid
+  const L1 = 110; run(4, L1 * 0.98, (c) => pos(0.02 + c / L1, c)); // 1ª volta (largando parado, do grid depois da linha)
+  done = 1; const L2 = 100; let mid = null;
+  run(4, 0.5, (c) => pos(c / L2, c)); last = L1; // tempo da 1ª volta chega meio segundo depois
+  run(4, 50, (c) => pos((c + 0.5) / L2, c + 0.5));
+  mid = st.delta.value;
+  check('delta na corrida: já aparece na 2ª volta (contra a 1ª)', mid !== null && mid < -2, String(mid));
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

@@ -89,9 +89,10 @@
     if (!me || d.isPlayer) return '';
     const lapDiff = (d.gapLaps || 0) - (me.gapLaps || 0);
     if (lapDiff) return `${lapDiff > 0 ? '+' : '−'}${Math.abs(lapDiff)} ${t.lapShort}`;
-    let v = null;
-    if (s.isRace !== false && d.gap !== null && d.gap !== undefined && me.gap !== null && me.gap !== undefined) v = (d.pos === 1 ? 0 : d.gap) - (me.pos === 1 ? 0 : me.gap);
-    else if (d.gap !== null && d.gap !== undefined && me.gap !== null && me.gap !== undefined) v = d.gap - me.gap;
+    // o líder tem gap 0 (o iRacing não manda gap pra ele)
+    const g = (x) => (x.pos === 1 && s.isRace !== false ? 0 : x.gap);
+    const gd = g(d); const gm = g(me);
+    const v = gd !== null && gd !== undefined && gm !== null && gm !== undefined ? gd - gm : null;
     if (v === null) return '';
     return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v) < 100 ? Math.abs(v).toFixed(1) : Math.round(Math.abs(v))}`;
   }
@@ -146,7 +147,10 @@
       // corrida acabou E você saiu do carro (segurou ESC): some e deixa o resultado oficial do iRacing aparecer.
       // Antes disso (volta de desaceleração, ainda no carro) continua na tela.
       if (ctx.opts.hideAfterFinish !== false && s.raceFinished && s.inCar === false && !ctx.edit) { el.innerHTML = ''; return; }
-      const o = ctx.opts;
+      // uma coluna só: gap pro líder OU diferença pra mim (opções antigas gap/interval ainda valem)
+      const gm = ctx.opts.gapMode || (ctx.opts.interval ? 'me' : ctx.opts.gap ? 'leader' : 'off');
+      const o = Object.assign({}, ctx.opts, { gap: gm === 'leader', interval: gm === 'me' });
+      const showTrk = gm === 'me' && ctx.opts.onTrack !== false;
       const nSec = s.sectorsCount || 3;
       const cols = ['28px', '3px', 'minmax(90px,1fr)'];
       if (o.brand !== false) cols.push('28px');
@@ -169,13 +173,13 @@
       if (s.multiclass) {
         for (const cls of s.classes) {
           const mine = cls.id === s.playerClassId;
-          const trk = mine && o.interval ? onTrackBetween(cls.drivers, s) : { ahead: [], behind: [] };
+          const trk = mine && showTrk ? onTrackBetween(cls.drivers, s) : { ahead: [], behind: [] };
           blocks.push({ cls, rows: mine ? insertOnTrack(pickMine(cls.drivers), trk) : cls.drivers.slice(0, 3) });
         }
       } else if (s.classes.length) {
         const rows = Math.max(1, Math.floor((ctx.h - 22) / 25));
         const list = s.classes[0].drivers;
-        const trk = o.interval ? onTrackBetween(list, s) : { ahead: [], behind: [] };
+        const trk = showTrk ? onTrackBetween(list, s) : { ahead: [], behind: [] };
         const picked = pickSingle(list, Math.max(1, rows - trk.ahead.length - trk.behind.length));
         blocks.push({ cls: s.classes[0], rows: insertOnTrack(picked, trk) });
       }
