@@ -459,6 +459,16 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('volta com box: delta já funciona na volta seguinte', st.delta.value !== null && st.delta.value < -5, String(st.delta.value));
 }
 
+// classificação: retardatário perto dos 30 s não fica piscando; a menos de 20 s aparece na hora
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/overlays.js'), 'utf8');
+  const vis = new Function(src.slice(src.indexOf('  const TRK_IN_S'), src.indexOf('  function trkForget')) + '; return trkVisible;')();
+  const seq = []; let t = 0;
+  const step = (gap, ms) => { t += ms; seq.push(vis(7, gap, t) ? 'S' : '-'); };
+  step(40, 0); step(29, 100); step(30.2, 100); step(29.8, 100); step(29.9, 1000); step(29.7, 1500); step(29.6, 600); step(31, 100); step(18, 100);
+  check('retardatário: entra, sai, só volta depois de 3 s abaixo de 30 s; a menos de 20 s volta na hora', seq.join('') === '-S----S-S', seq.join(''));
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

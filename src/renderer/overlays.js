@@ -99,7 +99,29 @@
 
   // carros que estão NA PISTA entre mim e o carro da minha frente/de trás na classificação
   // (retardatários, outras categorias): aparecem no meio, apagadinhos, com a posição deles
-  function onTrackBetween(list, s) {
+  // Anti "entra e sai": quem saiu dos 30 s só volta se ficar 3 s seguidos abaixo de 30 s.
+  // A menos de 20 s aparece na hora. Primeira vez que chega a 30 s: aparece na hora.
+  const TRK_IN_S = 30; const TRK_NOW_S = 20; const TRK_WAIT_MS = 3000;
+  const trkMem = new Map();
+  function trkVisible(idx, gap, now) {
+    const g = gap === null || gap === undefined ? 0 : Math.abs(gap);
+    let m = trkMem.get(idx);
+    if (!m) { m = { shown: false, leftAt: null, below: null }; trkMem.set(idx, m); }
+    m.seen = now;
+    if (m.shown) {
+      if (g > TRK_IN_S) { m.shown = false; m.leftAt = now; m.below = null; }
+      return m.shown;
+    }
+    if (g > TRK_IN_S) { m.below = null; return false; }
+    if (g < TRK_NOW_S || m.leftAt === null) { m.shown = true; return true; }
+    if (m.below === null) m.below = now;
+    if (now - m.below >= TRK_WAIT_MS) { m.shown = true; m.below = null; }
+    return m.shown;
+  }
+  function trkForget(now) { for (const [k, m] of trkMem) if (now - m.seen > 1000) { m.shown = false; m.below = null; if (now - m.seen > 120000) trkMem.delete(k); } }
+
+  function onTrackBetween(list, s, now) {
+    trkForget(now);
     const out = { ahead: [], behind: [] };
     const rel = s.relative || [];
     const me = list.findIndex((d) => d.isPlayer);
@@ -109,8 +131,8 @@
     const rb = me < list.length - 1 ? relOf(list[me + 1]) : null; // carro de trás
     for (const r of rel) {
       if (r.isPlayer || r.onPit) continue;
-      // só quem está perto: até 30 s (na frente ou atrás). No máximo 3 de cada lado (mais abaixo).
-      if (r.gap !== null && r.gap !== undefined && Math.abs(r.gap) > 30) continue;
+      // só quem está perto: até 30 s (na frente ou atrás), sem ficar piscando (ver trkVisible). No máximo 3 de cada lado.
+      if (!trkVisible(r.idx, r.gap, now)) continue;
       const neighbour = (me > 0 && r.idx === list[me - 1].idx) || (me < list.length - 1 && r.idx === list[me + 1].idx);
       if (neighbour) continue;
       if (r.rel > 0 && r.rel < (ra !== null && ra > 0 ? ra : 0.08)) out.ahead.push(r);
@@ -175,13 +197,13 @@
       if (s.multiclass) {
         for (const cls of s.classes) {
           const mine = cls.id === s.playerClassId;
-          const trk = mine && showTrk ? onTrackBetween(cls.drivers, s) : { ahead: [], behind: [] };
+          const trk = mine && showTrk ? onTrackBetween(cls.drivers, s, ctx.now) : { ahead: [], behind: [] };
           blocks.push({ cls, rows: mine ? insertOnTrack(pickMine(cls.drivers), trk) : cls.drivers.slice(0, 3) });
         }
       } else if (s.classes.length) {
         const rows = Math.max(1, Math.floor((ctx.h - 22) / 25));
         const list = s.classes[0].drivers;
-        const trk = showTrk ? onTrackBetween(list, s) : { ahead: [], behind: [] };
+        const trk = showTrk ? onTrackBetween(list, s, ctx.now) : { ahead: [], behind: [] };
         const picked = pickSingle(list, Math.max(1, rows - trk.ahead.length - trk.behind.length));
         blocks.push({ cls: s.classes[0], rows: insertOnTrack(picked, trk) });
       }
