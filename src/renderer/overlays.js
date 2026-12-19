@@ -189,6 +189,7 @@
       const totals = o.classTotals !== false && s.classes.length > 1
         ? `<div class="st-totals">${s.classes.map((c) => `<span class="tt-c"><i style="background:${vivid(c.color)}"></i>${esc(c.name || '')} <b>${c.drivers.length}</b></span>`).join('')}<span class="tt-all">${esc(ctx.t.total || 'Total')} <b>${s.classes.reduce((a, c) => a + c.drivers.length, 0)}</b></span></div>` : '';
       const op = (typeof ctx.opts.opacity === 'number' ? ctx.opts.opacity : 70) / 100;
+      const groupGap = Number(ctx.opts.groupGap === undefined ? 8 : ctx.opts.groupGap) || 0; // espaço entre o bloco dos primeiros e o seu
       el.innerHTML = `<div class="st" style="--st-a:${op.toFixed(2)}">${totals}${blocks.map(({ cls, rows }) => {
         const cc = vivid(cls.color);
         const head = `<div class="st-chead"><span class="tag" style="background:${cc}">${esc(cls.name || '')}</span>
@@ -197,8 +198,10 @@
         let prevPos = 0;
         const meD = cls.drivers.find((x) => x.isPlayer);
         const body = rows.map((d) => {
+          // pulo de posição: fecha o bloco atual e abre outro (os primeiros num bloco, você e quem está em volta noutro)
           if (d.onTrack) return trackRow(d, grid, o, ctx);
-          const sep = prevPos && d.pos !== prevPos + 1 ? ' gap-sep' : '';
+          const sep = prevPos && d.pos !== prevPos + 1 ? (groupGap > 0 ? '' : ' gap-sep') : '';
+          const split = prevPos && d.pos !== prevPos + 1 && groupGap > 0 ? `</div><div class="st-class st-grp" style="margin-top:${groupGap - 4}px">` : '';
           prevPos = d.pos;
           const secs = showSectors ? Array.from({ length: nSec }, (_, i) => {
             const v = o.sectorsMode === 'last' ? d.sectorsLast[i] : d.sectorsBest[i];
@@ -206,7 +209,7 @@
             const purple = v > 0 && sb > 0 && Math.abs(v - sb) < 0.0005;
             return `<div class="sec tnum ${purple ? 'purple' : ''}">${fmtSector(v)}</div>`;
           }).join('') : '';
-          return `<div class="st-row${d.isPlayer ? ' me' : ''}${d.out ? ' out' : ''}${sep}" style="${grid}">
+          return `${split}<div class="st-row${d.isPlayer ? ' me' : ''}${d.out ? ' out' : ''}${sep}" style="${grid}">
             <span class="pos">${d.pos}</span>
             <span class="stripe" style="background:${cc}"></span>
             <div class="name">${o.flag !== false ? flagImg(d.flair) : ''}<span class="n">${esc(shortName(d.name, 20))}</span>${d.onPit ? '<span class="pit">PIT</span>' : ''}${d.finished && s.isRace !== false ? '<span class="chk" title="terminou"></span>' : ''}</div>
