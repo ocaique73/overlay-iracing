@@ -330,7 +330,7 @@
 
   const radar = {
     render(el, s, ctx) {
-      if (ctx.opts.style === 'bars') return spotbar.render(el, s, ctx); // estilo barras (escolha no painel)
+      if (ctx.opts.look === 'bars') return spotbar.render(el, s, ctx); // estilo barras (escolha no painel)
       const r = s.radar || {};
       const o = ctx.opts;
       const W = ctx.w; const H = ctx.h; const cx = W / 2; const cy = H / 2;

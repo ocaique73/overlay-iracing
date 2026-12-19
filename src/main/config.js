@@ -11,7 +11,7 @@ const OVERLAYS = {
   relative: { w: 360, h: 250, enabled: true, pos: { anchor: 'bottom-left', dy: -260 },
     options: { outOfCar: false, flag: true, license: true, brand: true } },
   radar: { w: 180, h: 200, enabled: true, pos: { cx: 0.5, cy: 0.25 },
-    options: { outOfCar: false, style: 'radar', barColor: 'red', barW: 6, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
+    options: { outOfCar: false, look: 'radar', barColor: 'red', barW: 6, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
   flags: { w: 270, h: 280, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -250 }, options: { outOfCar: false, flagStyle: 'band', flagSide: 'left', warnings: true, incWarnings: true } },
   incidents: { w: 210, h: 160, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -430 }, options: { outOfCar: true, limit: true } },
   session: { w: 270, h: 70, enabled: true, pos: { anchor: 'top-right' },
@@ -50,6 +50,10 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
     if (id === 'standings' && cur.options && cur.options.gapMode === undefined) { // gap/interval (liga-desliga) → uma escolha só
       cur.options.gapMode = cur.options.interval ? 'me' : cur.options.gap ? 'leader' : 'off';
       delete cur.options.gap; delete cur.options.interval;
+    }
+    if (id === 'radar' && cur.options && cur.options.style !== undefined) { // a opção "style" colidia com a do delta (círculo/barra)
+      if (cur.options.look === undefined) cur.options.look = /^bar/.test(String(cur.options.style)) ? 'bars' : 'radar';
+      delete cur.options.style;
     }
     if (id === 'laplog' && cur.optV !== 2) { if (cur.h) cur.h += 24; cur.optV = 2; } // clima no topo: +1 faixa pra não perder linha de volta
     if (id === 'standings' && cur.optV !== 2) { if (cur.options) cur.options.tireCmp = true; cur.optV = 2; } // pneus aparecem por padrão agora
