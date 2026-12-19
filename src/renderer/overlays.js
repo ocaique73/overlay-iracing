@@ -84,6 +84,61 @@
     return `+${d.gap < 100 ? d.gap.toFixed(1) : Math.round(d.gap)}`;
   }
 
+  // diferença pra MIM: negativa = está na minha frente, positiva = atrás (corrida: tempo na pista; treino/quali: melhor volta)
+  function intervalText(d, me, t, s) {
+    if (!me || d.isPlayer) return '';
+    const lapDiff = (d.gapLaps || 0) - (me.gapLaps || 0);
+    if (lapDiff) return `${lapDiff > 0 ? '+' : '−'}${Math.abs(lapDiff)} ${t.lapShort}`;
+    let v = null;
+    if (s.isRace !== false && d.gap !== null && d.gap !== undefined && me.gap !== null && me.gap !== undefined) v = (d.pos === 1 ? 0 : d.gap) - (me.pos === 1 ? 0 : me.gap);
+    else if (d.gap !== null && d.gap !== undefined && me.gap !== null && me.gap !== undefined) v = d.gap - me.gap;
+    if (v === null) return '';
+    return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v) < 100 ? Math.abs(v).toFixed(1) : Math.round(Math.abs(v))}`;
+  }
+
+  // carros que estão NA PISTA entre mim e o carro da minha frente/de trás na classificação
+  // (retardatários, outras categorias): aparecem no meio, apagadinhos, com a posição deles
+  function onTrackBetween(list, s) {
+    const out = { ahead: [], behind: [] };
+    const rel = s.relative || [];
+    const me = list.findIndex((d) => d.isPlayer);
+    if (me < 0 || !rel.length || s.isRace === false) return out;
+    const relOf = (d) => { const r = d && rel.find((x) => x.idx === d.idx); return r ? r.rel : null; };
+    const ra = me > 0 ? relOf(list[me - 1]) : null; // carro da frente na classificação
+    const rb = me < list.length - 1 ? relOf(list[me + 1]) : null; // carro de trás
+    for (const r of rel) {
+      if (r.isPlayer || r.onPit) continue;
+      const neighbour = (me > 0 && r.idx === list[me - 1].idx) || (me < list.length - 1 && r.idx === list[me + 1].idx);
+      if (neighbour) continue;
+      if (r.rel > 0 && r.rel < (ra !== null && ra > 0 ? ra : 0.08)) out.ahead.push(r);
+      else if (r.rel < 0 && r.rel > (rb !== null && rb < 0 ? rb : -0.08)) out.behind.push(r);
+    }
+    out.ahead.sort((a, b) => b.rel - a.rel); out.behind.sort((a, b) => b.rel - a.rel);
+    out.ahead = out.ahead.slice(-3); out.behind = out.behind.slice(0, 3); // no máximo 3 de cada lado, os mais perto de mim
+    return out;
+  }
+  function insertOnTrack(rows, trk) {
+    if (!trk.ahead.length && !trk.behind.length) return rows;
+    const i = rows.findIndex((d) => d.isPlayer);
+    if (i < 0) return rows;
+    const mk = (r) => Object.assign({ onTrack: true }, r);
+    return rows.slice(0, i).concat(trk.ahead.map(mk), [rows[i]], trk.behind.map(mk), rows.slice(i + 1));
+  }
+  function trackRow(r, grid, o, ctx) {
+    const g = r.gap; const txt = g === null || g === undefined ? '' : `${g > 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
+    const lap = r.lapState === 1 ? ' up' : r.lapState === -1 ? ' down' : '';
+    return `<div class="st-row trk${lap}" style="${grid}">
+      <span class="pos">${r.pos || ''}</span>
+      <span class="stripe" style="background:${vivid(r.classColor)}"></span>
+      <div class="name"><span class="n">${esc(shortName(r.name, 20))}</span><span class="trk-tag">${esc((ctx.t.onTrack) || 'na pista')}</span></div>
+      ${o.brand !== false ? `<div>${brandBadge(r.carName)}</div>` : ''}
+      ${o.license ? '<div></div>' : ''}${o.irating ? '<div></div>' : ''}${o.irGain ? '<span></span>' : ''}${o.tireCmp ? '<span></span>' : ''}
+      ${o.p2p ? '<span></span>' : ''}${o.fastRepairs ? '<span></span>' : ''}${o.gap ? '<span></span>' : ''}
+      ${o.interval ? `<span class="gapc intc tnum">${txt}</span>` : ''}
+      <span></span>
+    </div>`;
+  }
+
   const standings = {
     animated: true,
     rows: (ctx) => Math.max(1, Math.floor((ctx.h - 22) / 25)),
@@ -102,9 +157,10 @@
       if (o.p2p) cols.push('30px');
       if (o.fastRepairs) cols.push('30px');
       if (o.gap) cols.push('54px');
+      if (o.interval) cols.push('54px');
       cols.push('72px');
       const base = 28 + 3 + 150 + (o.brand !== false ? 34 : 0) + (o.license ? 52 : 0) + (o.irating ? 44 : 0)
-        + (o.irGain ? 40 : 0) + (o.gap ? 60 : 0) + (o.tireCmp ? 28 : 0) + (o.p2p ? 36 : 0) + (o.fastRepairs ? 36 : 0) + 78 + 12;
+        + (o.irGain ? 40 : 0) + (o.gap ? 60 : 0) + (o.interval ? 60 : 0) + (o.tireCmp ? 28 : 0) + (o.p2p ? 36 : 0) + (o.fastRepairs ? 36 : 0) + 78 + 12;
       const showSectors = ctx.w >= base + nSec * 52;
       if (showSectors) for (let i = 0; i < nSec; i++) cols.push('46px');
       const grid = `grid-template-columns:${cols.join(' ')}`;
@@ -113,11 +169,15 @@
       if (s.multiclass) {
         for (const cls of s.classes) {
           const mine = cls.id === s.playerClassId;
-          blocks.push({ cls, rows: mine ? pickMine(cls.drivers) : cls.drivers.slice(0, 3) });
+          const trk = mine && o.interval ? onTrackBetween(cls.drivers, s) : { ahead: [], behind: [] };
+          blocks.push({ cls, rows: mine ? insertOnTrack(pickMine(cls.drivers), trk) : cls.drivers.slice(0, 3) });
         }
       } else if (s.classes.length) {
         const rows = Math.max(1, Math.floor((ctx.h - 22) / 25));
-        blocks.push({ cls: s.classes[0], rows: pickSingle(s.classes[0].drivers, rows) });
+        const list = s.classes[0].drivers;
+        const trk = o.interval ? onTrackBetween(list, s) : { ahead: [], behind: [] };
+        const picked = pickSingle(list, Math.max(1, rows - trk.ahead.length - trk.behind.length));
+        blocks.push({ cls: s.classes[0], rows: insertOnTrack(picked, trk) });
       }
 
       // topo: total de carros de cada categoria
@@ -129,7 +189,9 @@
           <span class="cnt">${cls.drivers.length} ${esc(ctx.t.cars || 'carros')}</span>
           <span class="sof">SoF ${cls.sof ? (cls.sof / 1000).toFixed(1) + 'k' : '-'}</span></div>`;
         let prevPos = 0;
+        const meD = cls.drivers.find((x) => x.isPlayer);
         const body = rows.map((d) => {
+          if (d.onTrack) return trackRow(d, grid, o, ctx);
           const sep = prevPos && d.pos !== prevPos + 1 ? ' gap-sep' : '';
           prevPos = d.pos;
           const secs = showSectors ? Array.from({ length: nSec }, (_, i) => {
@@ -150,6 +212,7 @@
             ${o.p2p ? `<span class="xcol tnum" title="Push-to-pass">${d.p2p >= 0 ? d.p2p : ''}</span>` : ''}
             ${o.fastRepairs ? `<span class="xcol tnum">${d.fastRepairs > 0 ? `${d.fastRepairs}<small>R</small>` : ''}</span>` : ''}
             ${o.gap ? `<span class="gapc tnum">${cls.id === s.playerClassId ? gapText(d, ctx.t) : ''}</span>` : ''}
+            ${o.interval ? `<span class="gapc intc tnum">${cls.id === s.playerClassId ? intervalText(d, meD, ctx.t, s) : ''}</span>` : ''}
             ${timeCell(d, cls, ctx.now)}
             ${secs}
           </div>`;

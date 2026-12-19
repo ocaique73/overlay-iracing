@@ -67,10 +67,18 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .st-totals b { color: #fff; }
 .st-totals .tt-all { margin-left: auto; color: var(--muted); }
 .st-row { display: grid; align-items: center; height: 24px; padding: 0 6px; gap: 6px; font-size: 13px; font-weight: 700; background: var(--bg-row); border-top: 1px solid var(--line); }
-.st-row:nth-child(odd) { background: var(--bg-row-alt); }
+/* classificação: fundo único, mais escuro e transparente (sem linha alternada) */
+.st .st-row, .st .st-row:nth-child(odd) { background: rgba(8, 10, 14, 0.58); border-top-color: rgba(255,255,255,0.05); }
+.st .st-row.me { background: rgba(255, 255, 255, 0.10); }
+.st .st-chead, .st .st-totals { background: rgba(8, 10, 14, 0.75); }
+.st-row.trk { opacity: .62; font-style: italic; }
+.st-row.trk.up .n { color: #ff8a80; }   /* vai te dar volta */
+.st-row.trk.down .n { color: #80b8ff; } /* você está dando volta nele */
+.st-row .trk-tag { margin-left: 6px; font-size: 9px; color: var(--muted); font-style: normal; }
+.st-row .intc { color: #cfd5de; }
 .st-row.me { background: rgba(255, 255, 255, 0.07); }
 .st-row.me .n { color: var(--yellow); }
-.st-row.gap-sep { border-top: 2px solid rgba(255,255,255,0.25); }
+.st-row.gap-sep { border-top: 2px solid rgba(255,255,255,0.35); margin-top: 3px; }
 .st-row .name { display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
 .st-row .name span.n { overflow: hidden; text-overflow: ellipsis; }
 .st-row .stripe { width: 3px; height: 16px; border-radius: 2px; }

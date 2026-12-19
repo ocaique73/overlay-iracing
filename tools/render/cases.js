@@ -99,6 +99,17 @@
   add('Reparo: parado, faltando 1:52', 'flags', 420, 110, fl('repair', 'inStall', { repairLeft: 112 }));
   add('Parado fora da vaga', 'flags', 420, 110, fl('black', 'inStall', { badPark: 102 }));
   add('Reparo feito', 'flags', 420, 110, fl(null, null, {}, { served: true, servedKind: 'repair' }));
+  // classificação com gap pro líder + diferença pra mim + carros entre nós na pista
+  const relState = (() => {
+    const st = JSON.parse(JSON.stringify(race)); const L = st.classes[0].drivers;
+    const me = L.findIndex((d) => d.isPlayer);
+    L.forEach((d, i) => { d.gap = i === 0 ? null : i * 1.7 + (i > me ? 0.4 : 0); d.gapLaps = 0; });
+    st.relative = L.map((d, i) => ({ idx: d.idx, rel: (me - i) * 0.03, gap: (me - i) * 1.7, pos: d.pos, name: d.name, classColor: d.classColor, carName: d.carName, isPlayer: d.isPlayer }))
+      .concat([{ idx: 90, rel: 0.012, gap: 0.8, pos: 14, name: 'Retardatário Silva', classColor: '#33ce66', carName: 'bmw m4 gt4', lapState: -1 },
+        { idx: 91, rel: -0.01, gap: -0.5, pos: 3, name: 'Kai Mori', classColor: '#8a5cff', carName: 'porsche 963', lapState: 1 }]);
+    st.isRace = true; return st;
+  })();
+  add('Classificação: gap pro líder + diferença pra mim + carros na pista entre nós', 'standings', 470, 330, relState, { gap: true, interval: true, tireCmp: true });
   add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 
