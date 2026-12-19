@@ -109,8 +109,8 @@
     const rb = me < list.length - 1 ? relOf(list[me + 1]) : null; // carro de trás
     for (const r of rel) {
       if (r.isPlayer || r.onPit) continue;
-      // só quem está perto: até 25 s na sua frente, até 30 s atrás
-      if (r.gap !== null && r.gap !== undefined && (r.gap > 25 || r.gap < -30)) continue;
+      // só quem está perto: até 30 s (na frente ou atrás). No máximo 3 de cada lado (mais abaixo).
+      if (r.gap !== null && r.gap !== undefined && Math.abs(r.gap) > 30) continue;
       const neighbour = (me > 0 && r.idx === list[me - 1].idx) || (me < list.length - 1 && r.idx === list[me + 1].idx);
       if (neighbour) continue;
       if (r.rel > 0 && r.rel < (ra !== null && ra > 0 ? ra : 0.08)) out.ahead.push(r);
