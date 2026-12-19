@@ -404,6 +404,19 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('chuva: pista seca não mexe', sent.length === 0);
 }
 
+// classificação: prioridade pra quem está em volta de mim
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/overlays.js'), 'utf8');
+  const pick = new Function(src.slice(src.indexOf('  function leadersFor'), src.indexOf('  function timeCell(')) + '; return pickSingle;')();
+  const L = (n, me) => Array.from({ length: n }, (_, i) => ({ p: i + 1, isPlayer: i + 1 === me }));
+  const show = (n, me, r) => pick(L(n, me), r).map((d) => d.p).join(',');
+  check('classificação 10 linhas: 3 primeiros + 3 na frente + eu + 3 atrás', show(30, 15, 10) === '1,2,3,12,13,14,15,16,17,18', show(30, 15, 10));
+  check('classificação 6 linhas: só o 1º + em volta', show(30, 15, 6) === '1,13,14,15,16,17', show(30, 15, 6));
+  check('classificação 3 linhas: só em volta', show(30, 15, 3) === '14,15,16', show(30, 15, 3));
+  check('classificação lanterna: mostra mais da frente', show(30, 30, 10) === '1,2,3,24,25,26,27,28,29,30', show(30, 30, 10));
+  check('classificação perto do topo: lista sem buraco', show(30, 6, 10) === '1,2,3,4,5,6,7,8,9,10', show(30, 6, 10));
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

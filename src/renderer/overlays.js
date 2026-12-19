@@ -18,14 +18,21 @@
     return [...want].sort((a, b) => a - b).slice(0, 6).map((i) => list[i]);
   }
 
+  // Prioridade: quem está em volta de mim. Os líderes só com as linhas que sobram:
+  // até 3 linhas → ninguém da frente; 4–6 → só o 1º; 7–9 → 1º e 2º; 10+ → os 3 primeiros.
+  // Ex.: 10 linhas = 3 primeiros + 3 na minha frente + eu + 3 atrás.
+  function leadersFor(rows) { return rows < 4 ? 0 : rows <= 6 ? 1 : rows <= 9 ? 2 : 3; }
   function pickSingle(list, rows) {
     if (rows >= list.length) return list.slice();
     const me = list.findIndex((d) => d.isPlayer);
-    if (me < 0 || me < rows) return list.slice(0, rows);
-    const around = Math.min(5, rows - 1);
-    const top = Math.max(1, rows - around);
-    const start = Math.min(list.length - around, Math.max(top, me - Math.floor(around / 2)));
-    return list.slice(0, top).concat(list.slice(start, start + around));
+    if (me < 0) return list.slice(0, rows);
+    const lead = leadersFor(rows);
+    const around = rows - lead;
+    const ahead = Math.floor((around - 1) / 2);
+    let start = me - ahead;
+    start = Math.max(0, Math.min(start, list.length - around)); // no fim da fila mostra mais gente da frente
+    if (start <= lead) return list.slice(0, rows); // perto do topo: uma lista só, sem buraco
+    return list.slice(0, lead).concat(list.slice(start, start + around));
   }
 
   function timeCell(d, cls, now) {
