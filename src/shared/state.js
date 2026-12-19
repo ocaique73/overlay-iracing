@@ -828,17 +828,22 @@
           this.lastWritten = lastNow;
           this.pendingLap = null;
           // volta de saída do box: o iRacing não cronometra; se o que está lá é o tempo antigo, ignora
-          const stale = (!differs && p.hadPit) || (lastNow <= 0 && p.hadPit); // volta de saída do box: não entra
-          if (!stale) {
-            let timed = lastNow > 0;
+          // volta com box (entrada ou saída): o iRacing não cronometra ou repete o tempo antigo.
+          // Entra no log com o tempo que a gente mediu na linha, marcada como "PIT" (é mais lenta, mas vale
+          // como referência do delta enquanto não tem volta melhor).
+          const pitLap = p.hadPit;
+          const lapNow = pitLap && !differs ? -1 : lastNow;
+          {
+            let timed = lapNow > 0;
             // volta inválida: o iRacing não dá o tempo (-1), então usa o que medimos na linha
             const ml = this.measuredLap;
             const measured = !timed && ml && Math.abs(ml.at - p.at) < 5 && ml.time > 10 ? ml.time : -1;
             // volta completa: aparece no overlay de setores por alguns segundos (tempo + diferença pra melhor anterior)
             const before = this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1);
-            if (timed) this.lapShow = { time: lastNow, invalid: !!p.invalid, prevBest: before, at: sessionTime };
-            this.laps.push({ lap: p.lap, time: timed ? lastNow : measured, trackTemp: p.trackTemp, invalid: p.invalid || !timed, offTrack: !!p.off, measured: measured > 0, sectors: null, at: p.at });
-            if (timed) this.adoptReference(lastNow, p.invalid && !isRace, sessionTime); // na corrida toda volta vale
+            if (timed) this.lapShow = { time: lapNow, invalid: !!p.invalid, prevBest: before, at: sessionTime };
+            this.laps.push({ lap: p.lap, time: timed ? lapNow : measured, trackTemp: p.trackTemp, invalid: pitLap ? false : (p.invalid || !timed), offTrack: !!p.off, measured: measured > 0, pit: pitLap, sectors: null, at: p.at });
+            if (timed) this.adoptReference(lapNow, p.invalid && !isRace, sessionTime); // na corrida toda volta vale
+            else if (pitLap && measured > 0) this.adoptReference(measured, false, sessionTime); // só vira referência se ainda não tiver nenhuma
             if (this.laps.length > 60) this.laps.shift();
           }
         }
@@ -1136,14 +1141,13 @@
         this.lineCrossAt = tc;
         // cruzou a linha: a volta gravada vira candidata a referência
         if (this.trace && this.trace.ok && this.trace.pts.length > 50 && this.trace.pts[0][0] < 0.1) this.candidate = this.trace;
-        this.trace = { pts: [], ok: !onPit, hold: curTime > 5, lineAt: sessionTime };
+        this.trace = { pts: [], ok: true, hold: curTime > 5, lineAt: sessionTime }; // volta com box também grava (vira referência se não tiver outra)
         // o tempo oficial pode ter chegado antes da fração zerar
         const rp = this.refPending; this.refPending = null;
         if (rp && sessionTime - rp.at < 5) this.adoptReference(rp.time, rp.invalid, sessionTime);
       } else if (this.trace && (pct - this.prevPct > 0.25 || pct < this.prevPct - 0.01)) {
         this.trace.ok = false; // pulou (reset, reboque) ou andou bastante pra trás: essa volta não serve de referência
       }
-      if (onPit && this.trace) this.trace.ok = false;
       const tr = this.trace;
       if (tr && tr.hold && (curTime < 5 || sessionTime - tr.lineAt > 4)) tr.hold = false; // relógio da volta nova começou
       if (tr && !tr.hold && curTime >= 0) {
@@ -1314,6 +1318,7 @@
       best: d.best, last: d.last, lastLapAt: d.lastLapAt,
       sectorsLast: d.sectorsLast.slice(), sectorsBest: d.sectorsBest.slice(),
       onPit: d.onPit, isPlayer: d.isPlayer, lapsDone: d.lapsDone, flair: d.flair, finished: !!d.finished,
+      out: !d.inWorld && !d.finished && !d.isPlayer, // fora da pista (abandonou / no reboque / desconectou)
       tire: d.tire, tireName: d.tireName, p2p: d.p2p, fastRepairs: d.fastRepairs,
       gap: d.gap === undefined ? null : d.gap, gapLaps: d.gapLaps || 0, irDelta: d.irDelta === undefined ? null : d.irDelta,
     };

@@ -109,6 +109,7 @@
     const rb = me < list.length - 1 ? relOf(list[me + 1]) : null; // carro de trás
     for (const r of rel) {
       if (r.isPlayer || r.onPit) continue;
+      if (r.gap !== null && r.gap !== undefined && Math.abs(r.gap) > 30) continue; // só quem está a menos de 30 s de você
       const neighbour = (me > 0 && r.idx === list[me - 1].idx) || (me < list.length - 1 && r.idx === list[me + 1].idx);
       if (neighbour) continue;
       if (r.rel > 0 && r.rel < (ra !== null && ra > 0 ? ra : 0.08)) out.ahead.push(r);
@@ -129,7 +130,7 @@
     const g = r.gap; const txt = g === null || g === undefined ? '' : `${g > 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
     const lap = r.lapState === 1 ? ' up' : r.lapState === -1 ? ' down' : '';
     return `<div class="st-row trk${lap}" style="${grid}">
-      <span class="pos">${r.pos || ''}</span>
+      <span class="pos${lap}">${r.pos || ''}</span>
       <span class="stripe" style="background:${vivid(r.classColor)}"></span>
       <div class="name"><span class="n">${esc(shortName(r.name, 20))}</span><span class="trk-tag">${esc((ctx.t.onTrack) || 'na pista')}</span></div>
       ${o.brand !== false ? `<div>${brandBadge(r.carName)}</div>` : ''}
@@ -187,7 +188,8 @@
       // topo: total de carros de cada categoria
       const totals = o.classTotals !== false && s.classes.length > 1
         ? `<div class="st-totals">${s.classes.map((c) => `<span class="tt-c"><i style="background:${vivid(c.color)}"></i>${esc(c.name || '')} <b>${c.drivers.length}</b></span>`).join('')}<span class="tt-all">${esc(ctx.t.total || 'Total')} <b>${s.classes.reduce((a, c) => a + c.drivers.length, 0)}</b></span></div>` : '';
-      el.innerHTML = `<div class="st">${totals}${blocks.map(({ cls, rows }) => {
+      const op = (typeof ctx.opts.opacity === 'number' ? ctx.opts.opacity : 70) / 100;
+      el.innerHTML = `<div class="st" style="--st-a:${op.toFixed(2)}">${totals}${blocks.map(({ cls, rows }) => {
         const cc = vivid(cls.color);
         const head = `<div class="st-chead"><span class="tag" style="background:${cc}">${esc(cls.name || '')}</span>
           <span class="cnt">${cls.drivers.length} ${esc(ctx.t.cars || 'carros')}</span>
@@ -204,10 +206,10 @@
             const purple = v > 0 && sb > 0 && Math.abs(v - sb) < 0.0005;
             return `<div class="sec tnum ${purple ? 'purple' : ''}">${fmtSector(v)}</div>`;
           }).join('') : '';
-          return `<div class="st-row${d.isPlayer ? ' me' : ''}${sep}" style="${grid}">
+          return `<div class="st-row${d.isPlayer ? ' me' : ''}${d.out ? ' out' : ''}${sep}" style="${grid}">
             <span class="pos">${d.pos}</span>
             <span class="stripe" style="background:${cc}"></span>
-            <div class="name">${o.flag !== false ? flagImg(d.flair) : ''}<span class="n">${esc(shortName(d.name, 20))}</span>${d.onPit ? '<span class="pit">PIT</span>' : ''}</div>
+            <div class="name">${o.flag !== false ? flagImg(d.flair) : ''}<span class="n">${esc(shortName(d.name, 20))}</span>${d.onPit ? '<span class="pit">PIT</span>' : ''}${d.finished && s.isRace !== false ? '<span class="chk" title="terminou"></span>' : ''}</div>
             ${o.brand !== false ? `<div>${brandBadge(d.carName)}</div>` : ''}
             ${o.license ? `<div>${licBadge(d.licClass, d.licSr)}</div>` : ''}
             ${o.irating ? `<div><span class="ir">${d.irating ? (d.irating / 1000).toFixed(1) + 'k' : '-'}</span></div>` : ''}
@@ -270,6 +272,7 @@
   // Uma barra fina de cada lado = o comprimento do SEU carro (em cima = frente).
   // O pedaço aceso é onde o carro do lado está te sobrepondo: enche quando ele chega e vai sumindo
   // pra cima (ele passando) ou pra baixo (você passando). Some na hora que ele não encosta mais.
+  const BAR_COLORS = { red: '#ff3b30', orange: '#ff8a00', yellow: '#ffd60a', white: '#ffffff', blue: '#2d8cff', green: '#30d158' };
   const spotbar = {
     render(el, s, ctx) {
       const sp = s.spot || {}; const o = ctx.opts;
@@ -283,10 +286,10 @@
         const top = Math.min(L / 2, m + L / 2); const bot = Math.max(-L / 2, m - L / 2);
         if (top <= bot) return '';
         const y1 = (L / 2 - top) / L * H; const y2 = (L / 2 - bot) / L * H;
-        return `<div class="sb-fill" style="top:${(4 + y1).toFixed(1)}px;height:${(y2 - y1).toFixed(1)}px;background:${color}"></div>`;
+        return `<div class="sb-fill" style="top:${(4 + y1).toFixed(1)}px;height:${(y2 - y1).toFixed(1)}px;background:${color};box-shadow:0 0 6px ${color}"></div>`;
       };
       const bar = (cars, x) => {
-        const fills = cars.map((m) => seg(m, '#ff3b30')).join('') + unk.map((m) => seg(m, 'rgba(255,214,10,.75)')).join('');
+        const fills = cars.map((m) => seg(m, BAR_COLORS[o.barColor] || BAR_COLORS.red)).join('') + unk.map((m) => seg(m, 'rgba(255,214,10,.75)')).join('');
         return `<div class="sb-bar${ctx.edit ? ' edit' : ''}" style="left:${x}px;width:${bw}px;height:${H}px">${fills}</div>`;
       };
       el.innerHTML = `<div class="sb">${bar(left, 0)}${bar(right, ctx.w - bw)}</div>`;
@@ -295,6 +298,7 @@
 
   const radar = {
     render(el, s, ctx) {
+      if (ctx.opts.style === 'bars') return spotbar.render(el, s, ctx); // estilo barras (escolha no painel)
       const r = s.radar || {};
       const o = ctx.opts;
       const W = ctx.w; const H = ctx.h; const cx = W / 2; const cy = H / 2;
@@ -832,7 +836,7 @@
             const top = best && clsSec[i] > 0 && v <= clsSec[i] + 0.0005;
             return `<span class="sec${best ? (top ? ' best' : ' pb') : ''}">${fmtSector(v)}</span>`;
           }).join('') : '';
-          return `<div class="lrow tnum${l.invalid || l.offTrack ? ' invalid' : ''}" style="${cols}"><span>${l.lap}</span><span${isBest ? ` class="${clsBest > 0 && l.time <= clsBest + 0.0005 ? 'best' : 'pb'}"` : ''}>${fmtLap(l.time)}</span>
+          return `<div class="lrow tnum${l.invalid || l.offTrack ? ' invalid' : ''}" style="${cols}"><span>${l.lap}</span><span${isBest ? ` class="${clsBest > 0 && l.time <= clsBest + 0.0005 ? 'best' : 'pb'}"` : ''}>${fmtLap(l.time)}${l.pit ? '<i class="lpit">PIT</i>' : ''}</span>
             ${secs}<span class="dl">${isBest ? '—' : fmtDelta(dlt)}</span>${showTemp ? `<span class="tmp">${l.trackTemp ? l.trackTemp.toFixed(0) + '°C' : '-'}</span>` : ''}</div>`;
         }).join('')}
       </div>`;
@@ -942,5 +946,5 @@
     },
   };
 
-  root.Overlays = { spotbar, pitmenu, standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
+  root.Overlays = { pitmenu, standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
 }(typeof self !== 'undefined' ? self : this));

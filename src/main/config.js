@@ -7,13 +7,11 @@ const path = require('path');
 // pos: posição padrão relativa à tela principal (fração da largura/altura) usada na primeira vez.
 const OVERLAYS = {
   standings: { w: 380, h: 330, enabled: true, pos: { anchor: 'top-left' },
-    options: { outOfCar: true, hideAfterFinish: true, flag: true, license: true, irating: false, brand: true, gapMode: 'off', onTrack: true, irGain: false, tireCmp: true, classTotals: true, p2p: false, fastRepairs: false, sectorsMode: 'best' } },
+    options: { outOfCar: true, hideAfterFinish: true, flag: true, license: true, irating: false, brand: true, gapMode: 'off', onTrack: true, opacity: 70, irGain: false, tireCmp: true, classTotals: true, p2p: false, fastRepairs: false, sectorsMode: 'best' } },
   relative: { w: 360, h: 250, enabled: true, pos: { anchor: 'bottom-left', dy: -260 },
     options: { outOfCar: false, flag: true, license: true, brand: true } },
   radar: { w: 180, h: 200, enabled: true, pos: { cx: 0.5, cy: 0.25 },
-    options: { outOfCar: false, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
-  // spotter de barras: uma barra fina de cada lado que enche conforme o carro do lado te sobrepõe
-  spotbar: { w: 420, h: 120, enabled: true, pos: { cx: 0.5, cy: 0.62 }, options: { outOfCar: false, barW: 6, hideInQualify: true } },
+    options: { outOfCar: false, style: 'radar', barColor: 'red', barW: 6, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
   flags: { w: 270, h: 280, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -250 }, options: { outOfCar: false, flagStyle: 'band', flagSide: 'left', warnings: true, incWarnings: true } },
   incidents: { w: 210, h: 160, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -430 }, options: { outOfCar: true, limit: true } },
   session: { w: 270, h: 70, enabled: true, pos: { anchor: 'top-right' },

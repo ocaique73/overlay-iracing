@@ -443,6 +443,22 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('barras: chega (lado ainda desconhecido), iRacing confirma esquerda, some ao passar de 1 carro mesmo com iRacing atrasado', seq.join('') === '-?EEE---', seq.join(''));
 }
 
+// volta com box: entra no log (PIT) com o tempo medido e vira referência do delta se ainda não tem nenhuma
+{
+  const b = new StateBuilder(); const ses = session('Race'); let T = 6000; let st; let last = -1; let done = 3; let onPit = false;
+  const run = (secs, f) => { for (let k = 0; k < secs * 60; k++) { T += 1 / 60; st = b.build(tel(Object.assign({ SessionTime: T, LapLastLapTime: last, LapCompleted: done, OnPitRoad: onPit }, f(k / 60))), ses, { nowMs: T * 1000 }); } };
+  const pos = (pct, cur) => ({ LapCurrentLapTime: cur, CarIdxLapDistPct: [0.9, 0.8, pct, 0.6, 0.5, 0.4], CarIdxLap: [4, 4, done + 1, 4, 4, 4], CarIdxLapCompleted: [3, 3, done, 3, 3, 3] });
+  run(30, (c) => pos(0.7 + c / 100, 70 + c)); // conectou no meio da volta
+  run(5, (c) => pos(c / 120, c)); // cruzou a linha: volta com box começa
+  onPit = true; run(20, (c) => pos((5 + c) / 120, 5 + c)); onPit = false; // passou pelo box
+  run(120 * 0.995 - 25, (c) => pos((25 + c) / 120, 25 + c));
+  done = 4; run(0.5, (c) => pos(c / 100, c)); // o iRacing não dá tempo pra volta com box (-1)
+  run(40, (c) => pos((0.5 + c) / 100, 0.5 + c));
+  const lp = b.laps[b.laps.length - 1];
+  check('volta com box: aparece no log com tempo medido (PIT)', lp && lp.pit && lp.time > 100, JSON.stringify(lp));
+  check('volta com box: delta já funciona na volta seguinte', st.delta.value !== null && st.delta.value < -5, String(st.delta.value));
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

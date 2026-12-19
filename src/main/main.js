@@ -224,7 +224,7 @@ function panelPayload() {
 let lastTick = Date.now();
 let wasConnected = false;
 let tickN = 0;
-const FAST = new Set(['spotbar', 'delta', 'panel', 'pitlimiter', 'sectors', 'tires', 'pitmenu']);
+const FAST = new Set(['delta', 'panel', 'pitlimiter', 'sectors', 'tires', 'pitmenu']);
 
 // ---------- menu de box ----------
 // Comandos só vão pro iRacing de verdade (nunca no modo demonstração).
@@ -447,8 +447,7 @@ function tick() {
   const base = { connected: state.connected, sample: state.sample, hidden: state.hidden, outOfCar: state.outOfCar, editMode: state.editMode, nowMs: state.nowMs };
   for (const [id, win] of Object.entries(windows)) {
     if (win.isDestroyed()) continue;
-    if (id === 'radar') win.webContents.send('state', { ...base, radar: state.radar });
-    else if (id === 'spotbar') win.webContents.send('state', { ...base, spot: state.spot, radar: { qualify: (state.radar || {}).qualify } });
+    if (id === 'radar') win.webContents.send('state', { ...base, radar: state.radar, spot: state.spot });
     else if (FAST.has(id)) { if (tickN % 2 === 0) win.webContents.send('state', state); }
     else if (tickN % 6 === 0) win.webContents.send('state', state);
   }

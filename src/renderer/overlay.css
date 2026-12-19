@@ -68,17 +68,18 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .st-totals .tt-all { margin-left: auto; color: var(--muted); }
 .st-row { display: grid; align-items: center; height: 24px; padding: 0 6px; gap: 6px; font-size: 13px; font-weight: 700; background: var(--bg-row); border-top: 1px solid var(--line); }
 /* classificação: fundo único, mais escuro e transparente (sem linha alternada) */
-.st .st-row, .st .st-row:nth-child(odd) { background: rgba(8, 10, 14, 0.58); border-top-color: rgba(255,255,255,0.05); }
+.st .st-row, .st .st-row:nth-child(odd) { background: rgba(8, 10, 14, calc(0.58 * var(--st-a, .7) / .7)); border-top-color: rgba(255,255,255,0.05); }
 .st .st-row.me { background: rgba(255, 255, 255, 0.10); }
-.st .st-chead, .st .st-totals { background: rgba(8, 10, 14, 0.75); }
-.st-row.trk { opacity: .62; font-style: italic; }
-.st-row.trk.up .n { color: #ff8a80; }   /* vai te dar volta */
-.st-row.trk.down .n { color: #80b8ff; } /* você está dando volta nele */
+.st .st-chead, .st .st-totals { background: rgba(8, 10, 14, calc(0.75 * var(--st-a, .7) / .7)); }
+.st-row.trk .pos.up { background: #ff8a80; color: #111; }   /* vai te dar volta */
+.st-row.trk .pos.down { background: #8cc4ff; color: #111; } /* você está dando volta nele */
+.st-row.out .n, .st-row.out .pos { opacity: .45; }           /* abandonou / fora da pista */
+.st-row .chk { display: inline-block; width: 14px; height: 10px; margin-left: 6px; flex: none; border-radius: 1px; background: repeating-conic-gradient(#fff 0 25%, #222 0 50%) 0 0/6px 6px; }
 .st-row .trk-tag { margin-left: 6px; font-size: 9px; color: var(--muted); font-style: normal; }
 .st-row .intc { color: #cfd5de; }
 .st-row.me { background: rgba(255, 255, 255, 0.07); }
 .st-row.me .n { color: var(--yellow); }
-.st-row.gap-sep { border-top: 2px solid rgba(255,255,255,0.35); margin-top: 3px; }
+.st-row.gap-sep { border-top: 3px solid rgba(255,255,255,0.55); margin-top: 6px; } /* pula posições: divisão bem visível */
 .st-row .name { display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
 .st-row .name span.n { overflow: hidden; text-overflow: ellipsis; }
 .st-row .stripe { width: 3px; height: 16px; border-radius: 2px; }
@@ -330,4 +331,5 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .sb { position: absolute; inset: 0; }
 .sb-bar { position: absolute; top: 4px; border-radius: 3px; overflow: visible; }
 .sb-bar.edit { background: rgba(255,255,255,.18); }
-.sb-fill { position: absolute; left: 0; right: 0; margin-top: -4px; border-radius: 3px; box-shadow: 0 0 6px rgba(255,59,48,.55); }
+.sb-fill { position: absolute; left: 0; right: 0; margin-top: -4px; border-radius: 3px; opacity: .95; }
+.log .lpit { font-style: normal; margin-left: 5px; padding: 0 3px; border-radius: 2px; font-size: 9px; font-weight: 800; background: #f0b400; color: #111; vertical-align: 1px; }

@@ -3,7 +3,7 @@
   'use strict';
   const T = {
     pt: {
-      overlay: { spotbar: 'Spotter de barras', pitmenu: 'Menu de box', standings: 'Classificação', relative: 'Relative', radar: 'Radar', flags: 'Bandeiras e punições', incidents: 'Incidentes', pitlimiter: 'Limitador do pit', sectors: 'Setores', fuel: 'Combustível', tires: 'Pneus', session: 'Sessão', delta: 'Delta', panel: 'Painel avançado', laplog: 'Log de voltas', fps: 'FPS' },
+      overlay: { pitmenu: 'Menu de box', standings: 'Classificação', relative: 'Relative', radar: 'Radar', flags: 'Bandeiras e punições', incidents: 'Incidentes', pitlimiter: 'Limitador do pit', sectors: 'Setores', fuel: 'Combustível', tires: 'Pneus', session: 'Sessão', delta: 'Delta', panel: 'Painel avançado', laplog: 'Log de voltas', fps: 'FPS' },
       pit: { limiter: 'LIMITADOR', turnOn: 'LIGUE O LIMITADOR' },
       sec: { best: 'Melhor', current: 'Atual', lap: 'VOLTA' },
       warnInc: 'INCIDENTE', warnSub: { lapInvalid: 'Essa volta não vai contar', offTrackNow: 'Volte pra pista com cuidado' },
@@ -37,7 +37,7 @@
       waiting: 'Aguardando o iRacing…', row: 'linha', rowsWord: 'linhas',
     },
     en: {
-      overlay: { spotbar: 'Bar spotter', pitmenu: 'Pit menu', standings: 'Standings', relative: 'Relative', radar: 'Radar', flags: 'Flags & penalties', incidents: 'Incidents', pitlimiter: 'Pit limiter', sectors: 'Sectors', fuel: 'Fuel', tires: 'Tires', session: 'Session', delta: 'Delta', panel: 'Advanced panel', laplog: 'Lap log', fps: 'FPS' },
+      overlay: { pitmenu: 'Pit menu', standings: 'Standings', relative: 'Relative', radar: 'Radar', flags: 'Flags & penalties', incidents: 'Incidents', pitlimiter: 'Pit limiter', sectors: 'Sectors', fuel: 'Fuel', tires: 'Tires', session: 'Session', delta: 'Delta', panel: 'Advanced panel', laplog: 'Lap log', fps: 'FPS' },
       pit: { limiter: 'PIT LIMITER', turnOn: 'TURN ON LIMITER' },
       sec: { best: 'Best', current: 'Current', lap: 'LAP' },
       warnInc: 'INCIDENT', warnSub: { lapInvalid: 'This lap will not count', offTrackNow: 'Rejoin the track carefully' },
@@ -71,7 +71,7 @@
       waiting: 'Waiting for iRacing…', row: 'row', rowsWord: 'rows',
     },
     es: {
-      overlay: { spotbar: 'Spotter de barras', pitmenu: 'Menú de boxes', standings: 'Clasificación', relative: 'Relativo', radar: 'Radar', flags: 'Banderas y sanciones', incidents: 'Incidentes', pitlimiter: 'Limitador de boxes', sectors: 'Sectores', fuel: 'Combustible', tires: 'Neumáticos', session: 'Sesión', delta: 'Delta', panel: 'Panel avanzado', laplog: 'Registro de vueltas', fps: 'FPS' },
+      overlay: { pitmenu: 'Menú de boxes', standings: 'Clasificación', relative: 'Relativo', radar: 'Radar', flags: 'Banderas y sanciones', incidents: 'Incidentes', pitlimiter: 'Limitador de boxes', sectors: 'Sectores', fuel: 'Combustible', tires: 'Neumáticos', session: 'Sesión', delta: 'Delta', panel: 'Panel avanzado', laplog: 'Registro de vueltas', fps: 'FPS' },
       pit: { limiter: 'LIMITADOR', turnOn: 'ACTIVA EL LIMITADOR' },
       sec: { best: 'Mejor', current: 'Actual', lap: 'VUELTA' },
       warnInc: 'INCIDENTE', warnSub: { lapInvalid: 'Esta vuelta no va a contar', offTrackNow: 'Vuelve a la pista con cuidado' },
