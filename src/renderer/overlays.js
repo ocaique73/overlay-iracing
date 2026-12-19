@@ -132,7 +132,7 @@
     return `<div class="st-row trk${lap}" style="${grid}">
       <span class="pos${lap}">${r.pos || ''}</span>
       <span class="stripe" style="background:${vivid(r.classColor)}"></span>
-      <div class="name"><span class="n">${esc(shortName(r.name, 20))}</span><span class="trk-tag">${esc((ctx.t.onTrack) || 'na pista')}</span></div>
+      <div class="name"><span class="n">${esc(shortName(r.name, 20))}</span></div>
       ${o.brand !== false ? `<div>${brandBadge(r.carName)}</div>` : ''}
       ${o.license ? '<div></div>' : ''}${o.irating ? '<div></div>' : ''}${o.irGain ? '<span></span>' : ''}${o.tireCmp ? '<span></span>' : ''}
       ${o.p2p ? '<span></span>' : ''}${o.fastRepairs ? '<span></span>' : ''}${o.gap ? '<span></span>' : ''}
