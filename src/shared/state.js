@@ -22,6 +22,8 @@
   const RADAR_SEARCH_M = 8;    // spotter fala de mais carros do que tem a 5,5 m (dado atrasado): procura até 8 m
   const RADAR_MEMORY_S = 3;    // o lado aprendido do spotter vale mais 3 s depois que o carro sai do lado
   const RADAR_KEEP_BONUS_M = 3; // carro que já estava naquele lado ganha essa vantagem na escolha
+  const SPOT_CAR_M = 4.7;     // comprimento de um carro: a partir disso o carro do lado já não encosta no seu
+  const SPOT_UNKNOWN_M = 3.0; // sem saber o lado, só mostra se estiver bem sobreposto (colado atrás não conta)
   const RADAR_IN_LANE_M = 5;   // carro na mesma faixa não pode estar mais perto que um carro de distância
 
   function spotterDemand(clr) {
@@ -571,6 +573,7 @@
       const myPaceLine = player ? num(arr(t.CarIdxPaceLine)[playerIdx], -1) : -1;
       radar.formation = paceMode >= 0 && paceMode <= 3 && myPaceLine >= 0;
       const lanes = this.radarLanes || (this.radarLanes = new RadarLanes());
+      const spot = { left: [], right: [], unknown: [], carM: SPOT_CAR_M };
       if (player && player.pct >= 0 && !player.onPit && !ghosts && trackLen > 0) {
         const near = [];
         for (const d of drivers) {
@@ -581,6 +584,17 @@
           if (Math.abs(m) <= Math.max(RADAR_RANGE_M, RADAR_SEARCH_M)) near.push({ idx: d.idx, m });
         }
         const sides = lanes.update(sessionTime, near, clr);
+        // ---------- spotter de barras ----------
+        // NÃO espera o "livre" do spotter do iRacing (que chega atrasado): a barra mostra a sobreposição real
+        // de cada carro com o seu, pela posição na pista. O iRacing só serve pra dizer DE QUE LADO o carro está.
+        for (const c of near) {
+          const am = Math.abs(c.m);
+          if (am >= SPOT_CAR_M) continue; // não encosta mais no seu carro: some na hora
+          const sd = sides.get(c.idx);
+          let side = sd && !sd.guess ? sd.side : lanes.sideOf(c.idx, sessionTime);
+          if (!side && am > SPOT_UNKNOWN_M) continue; // lado desconhecido e pouco sobreposto: pode ser só quem está colado atrás/na frente
+          (side < 0 ? spot.left : side > 0 ? spot.right : spot.unknown).push(Math.round(c.m * 100) / 100);
+        }
         const closest = near.reduce((b, c) => (b === null || Math.abs(c.m) < b ? Math.abs(c.m) : b), null);
         // o spotter do iRacing às vezes demora pra "limpar": se não tem nenhum carro a menos de um carro
         // de distância (pra frente ou pra trás), o lado já está livre
@@ -618,6 +632,7 @@
         radar.left = 0; radar.right = 0;
       }
       if (radar.formation) { radar.left = 0; radar.right = 0; radar.leftM = []; radar.rightM = []; radar.cars = []; radar.ahead = null; radar.behind = null; }
+      if (radar.formation) { spot.left = []; spot.right = []; spot.unknown = []; }
       radar.near = !!(radar.left || radar.right || radar.cars.length);
       radar.qualify = /qual/i.test(sessionType);
 
@@ -1044,7 +1059,7 @@
         sectorsCount: sectors.length,
         classes,
         relative,
-        radar,
+        radar, spot,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
         flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },

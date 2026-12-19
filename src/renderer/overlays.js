@@ -266,6 +266,33 @@
   // ======================= RADAR =======================
   // Visual no estilo do RaceLab: cruz pontilhada fina, carro branco, faixas vermelhas borradas nas laterais
   // e brilho amarelo em meia-lua na frente/atrás. Transparência configurável (padrão 50%).
+  // ======================= SPOTTER DE BARRAS =======================
+  // Uma barra fina de cada lado = o comprimento do SEU carro (em cima = frente).
+  // O pedaço aceso é onde o carro do lado está te sobrepondo: enche quando ele chega e vai sumindo
+  // pra cima (ele passando) ou pra baixo (você passando). Some na hora que ele não encosta mais.
+  const spotbar = {
+    render(el, s, ctx) {
+      const sp = s.spot || {}; const o = ctx.opts;
+      if (o.hideInQualify !== false && s.radar && s.radar.qualify && !ctx.edit) { el.innerHTML = ''; return; }
+      const L = sp.carM || 4.7; const H = ctx.h - 8; const bw = Math.max(2, Number(o.barW) || 6);
+      const sample = ctx.edit && !((sp.left || []).length || (sp.right || []).length);
+      const left = sample ? [1.6] : (sp.left || []); const right = sample ? [-3.2] : (sp.right || []);
+      const unk = sample ? [] : (sp.unknown || []);
+      // pedaço do seu carro coberto por um carro a m metros (+ = na frente)
+      const seg = (m, color) => {
+        const top = Math.min(L / 2, m + L / 2); const bot = Math.max(-L / 2, m - L / 2);
+        if (top <= bot) return '';
+        const y1 = (L / 2 - top) / L * H; const y2 = (L / 2 - bot) / L * H;
+        return `<div class="sb-fill" style="top:${(4 + y1).toFixed(1)}px;height:${(y2 - y1).toFixed(1)}px;background:${color}"></div>`;
+      };
+      const bar = (cars, x) => {
+        const fills = cars.map((m) => seg(m, '#ff3b30')).join('') + unk.map((m) => seg(m, 'rgba(255,214,10,.75)')).join('');
+        return `<div class="sb-bar${ctx.edit ? ' edit' : ''}" style="left:${x}px;width:${bw}px;height:${H}px">${fills}</div>`;
+      };
+      el.innerHTML = `<div class="sb">${bar(left, 0)}${bar(right, ctx.w - bw)}</div>`;
+    },
+  };
+
   const radar = {
     render(el, s, ctx) {
       const r = s.radar || {};
@@ -915,5 +942,5 @@
     },
   };
 
-  root.Overlays = { pitmenu, standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
+  root.Overlays = { spotbar, pitmenu, standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
 }(typeof self !== 'undefined' ? self : this));

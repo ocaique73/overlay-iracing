@@ -12,6 +12,8 @@ const OVERLAYS = {
     options: { outOfCar: false, flag: true, license: true, brand: true } },
   radar: { w: 180, h: 200, enabled: true, pos: { cx: 0.5, cy: 0.25 },
     options: { outOfCar: false, hideWhenClear: true, hideInQualify: true, opacity: 50 } },
+  // spotter de barras: uma barra fina de cada lado que enche conforme o carro do lado te sobrepõe
+  spotbar: { w: 420, h: 120, enabled: true, pos: { cx: 0.5, cy: 0.62 }, options: { outOfCar: false, barW: 6, hideInQualify: true } },
   flags: { w: 270, h: 280, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -250 }, options: { outOfCar: false, flagStyle: 'band', flagSide: 'left', warnings: true, incWarnings: true } },
   incidents: { w: 210, h: 160, enabled: true, pos: { cx: 0.5, cy: 0.25, dx: -430 }, options: { outOfCar: true, limit: true } },
   session: { w: 270, h: 70, enabled: true, pos: { anchor: 'top-right' },

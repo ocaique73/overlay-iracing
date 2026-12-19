@@ -431,6 +431,18 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('delta na corrida: já aparece na 2ª volta (contra a 1ª)', mid !== null && mid < -2, String(mid));
 }
 
+// spotter de barras: some na hora que o carro não encosta mais, mesmo com o iRacing ainda dizendo "carro do lado"
+{
+  const b = new StateBuilder(); const seq = [];
+  const at = (k, m, clr) => {
+    const me = 0.5; const pct = [0.2, 0.3, me, me + m / L, 0.7, 0.8];
+    const st = b.build(tel({ SessionTime: 9000 + k * 0.05, CarLeftRight: clr, CarIdxLapDistPct: pct, CarIdxLap: Array(N).fill(3), CarIdxLapCompleted: Array(N).fill(2) }), session('Race'), { nowMs: k * 50 });
+    const sp = st.spot; seq.push(sp.left.length ? 'E' : sp.right.length ? 'D' : sp.unknown.length ? '?' : '-');
+  };
+  at(0, -9, 1); at(1, -2.5, 1); at(2, -1, 2); at(3, 2, 2); at(4, 4.5, 2); at(5, 5.2, 2); at(6, 7, 2); at(7, 9, 1);
+  check('barras: chega (lado ainda desconhecido), iRacing confirma esquerda, some ao passar de 1 carro mesmo com iRacing atrasado', seq.join('') === '-?EEE---', seq.join(''));
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

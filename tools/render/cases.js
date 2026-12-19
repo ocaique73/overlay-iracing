@@ -111,6 +111,8 @@
   })();
   add('Classificação: diferença pra mim + carros na pista entre nós', 'standings', 420, 330, relState, { gapMode: 'me', onTrack: true, tireCmp: true });
   add('Classificação: gap pro líder', 'standings', 420, 330, relState, { gapMode: 'leader', tireCmp: true });
+  add('Spotter de barras: carro chegando pela esquerda (−3 m) e um quase saindo pela direita (+4 m)', 'spotbar', 420, 120, Object.assign({}, race, { spot: { left: [-3], right: [4], unknown: [], carM: 4.7 } }), { barW: 6 });
+  add('Spotter de barras: lado a lado nos dois lados', 'spotbar', 420, 120, Object.assign({}, race, { spot: { left: [0.3], right: [-0.5], unknown: [], carM: 4.7 } }), { barW: 6 });
   add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 

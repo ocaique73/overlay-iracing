@@ -224,7 +224,7 @@ function panelPayload() {
 let lastTick = Date.now();
 let wasConnected = false;
 let tickN = 0;
-const FAST = new Set(['delta', 'panel', 'pitlimiter', 'sectors', 'tires', 'pitmenu']);
+const FAST = new Set(['spotbar', 'delta', 'panel', 'pitlimiter', 'sectors', 'tires', 'pitmenu']);
 
 // ---------- menu de box ----------
 // Comandos só vão pro iRacing de verdade (nunca no modo demonstração).
@@ -397,7 +397,9 @@ function tick() {
         const rd = state.radar || {};
         const rnd = (x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x);
         const radarOut = { l: rd.left, r: rd.right, lm: (rd.leftM || []).map(rnd), rm: (rd.rightM || []).map(rnd), a: rnd(rd.ahead), b: rnd(rd.behind), f: rd.formation ? 1 : 0 };
-        try { recorder.write(now, res.telemetry, res.session, res.sessionChanged, { radar: radarOut }); } catch (e) { console.error(e); }
+        const sp = state.spot || {};
+        const spotOut = { l: sp.left, r: sp.right, u: sp.unknown };
+        try { recorder.write(now, res.telemetry, res.session, res.sessionChanged, { radar: radarOut, spot: spotOut }); } catch (e) { console.error(e); }
       } else {
         if (recorder && recorder.active) recorder.stop();
         // sem "gravar log": grava sozinho só quando tem punição/reparo (com o minuto e meio de antes)
@@ -446,6 +448,7 @@ function tick() {
   for (const [id, win] of Object.entries(windows)) {
     if (win.isDestroyed()) continue;
     if (id === 'radar') win.webContents.send('state', { ...base, radar: state.radar });
+    else if (id === 'spotbar') win.webContents.send('state', { ...base, spot: state.spot, radar: { qualify: (state.radar || {}).qualify } });
     else if (FAST.has(id)) { if (tickN % 2 === 0) win.webContents.send('state', state); }
     else if (tickN % 6 === 0) win.webContents.send('state', state);
   }

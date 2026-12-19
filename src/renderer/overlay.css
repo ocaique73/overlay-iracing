@@ -325,3 +325,9 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .pm-row .pend { opacity: .6; }
 .pm-row .pm-v small { color: var(--muted); font-size: 10px; }
 .pm-notice { padding: 10px 12px; background: #1f6fff; color: #fff; font-size: 14px; font-weight: 800; text-align: center; }
+
+/* ---- spotter de barras ---- */
+.sb { position: absolute; inset: 0; }
+.sb-bar { position: absolute; top: 4px; border-radius: 3px; overflow: visible; }
+.sb-bar.edit { background: rgba(255,255,255,.18); }
+.sb-fill { position: absolute; left: 0; right: 0; margin-top: -4px; border-radius: 3px; box-shadow: 0 0 6px rgba(255,59,48,.55); }
