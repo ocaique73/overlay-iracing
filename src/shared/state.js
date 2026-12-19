@@ -518,6 +518,31 @@
             }
           } else if (!isRace && d.best > 0 && leader.best > 0) d.gap = d.best - leader.best;
         }
+        // diferença pra MIM (coluna "Diferença pra mim"): medida direto entre você e cada carro.
+        // Antes era (gap dele pro líder) − (seu gap pro líder), que some quando vocês dois estão uma volta
+        // atrás do líder (ex.: depois de um reboque) — aí o gap pro líder vira "+1 V" e não tem segundos.
+        if (player) {
+          const pc = this.cars[player.idx];
+          const estL = player.classEstLap > 0 ? player.classEstLap : (player.best > 0 ? player.best : 100);
+          for (const d of list) {
+            d.gapMe = null; d.lapsMe = 0;
+            if (d === player) continue;
+            if (liveRace) {
+              if (d.progress === undefined || d.progress === null || player.progress === undefined || player.progress === null) continue;
+              const diff = d.progress - player.progress; // + = na sua frente
+              if (Math.abs(diff) >= 1) { d.lapsMe = diff > 0 ? Math.floor(diff) : -Math.floor(-diff); continue; }
+              const dc = this.cars[d.idx];
+              const A = diff > 0 ? dc : pc; const B = diff > 0 ? pc : dc; // A na frente, B atrás
+              let g = null;
+              if (A && B && A.cpt && B.cpt && B.cpIdx !== undefined) {
+                const ta = A.cpt.get(B.cpIdx); const tb = B.cpt.get(B.cpIdx);
+                if (ta !== undefined && tb !== undefined && tb >= ta) g = tb - ta;
+              }
+              if (g === null) g = Math.abs(diff) * estL; // sem histórico (acabou de voltar do reboque): estimativa pela distância
+              d.gapMe = diff > 0 ? -g : g;
+            } else if (!isRace && d.best > 0 && player.best > 0) d.gapMe = d.best - player.best;
+          }
+        }
         // previsão de iRating se a corrida acabasse agora (só corrida)
         const ird = isRace ? iratingDeltas(list) : list.map(() => null);
         list.forEach((d, i) => { d.irDelta = ird[i]; });
@@ -1320,7 +1345,7 @@
       onPit: d.onPit, isPlayer: d.isPlayer, lapsDone: d.lapsDone, flair: d.flair, finished: !!d.finished,
       out: !d.inWorld && !d.finished && !d.isPlayer, // fora da pista (abandonou / no reboque / desconectou)
       tire: d.tire, tireName: d.tireName, p2p: d.p2p, fastRepairs: d.fastRepairs,
-      gap: d.gap === undefined ? null : d.gap, gapLaps: d.gapLaps || 0, irDelta: d.irDelta === undefined ? null : d.irDelta,
+      gap: d.gap === undefined ? null : d.gap, gapLaps: d.gapLaps || 0, gapMe: d.gapMe === undefined ? null : d.gapMe, lapsMe: d.lapsMe || 0, irDelta: d.irDelta === undefined ? null : d.irDelta,
     };
   }
 

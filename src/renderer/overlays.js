@@ -87,6 +87,12 @@
   // diferença pra MIM: negativa = está na minha frente, positiva = atrás (corrida: tempo na pista; treino/quali: melhor volta)
   function intervalText(d, me, t, s) {
     if (!me || d.isPlayer) return '';
+    // medido direto entre você e o carro (state.js): funciona mesmo com vocês uma volta atrás do líder
+    if (d.lapsMe) return `${d.lapsMe > 0 ? '−' : '+'}${Math.abs(d.lapsMe)} ${t.lapShort}`;
+    if (d.gapMe !== null && d.gapMe !== undefined) {
+      const a = Math.abs(d.gapMe);
+      return `${d.gapMe > 0 ? '+' : d.gapMe < 0 ? '−' : ''}${a < 100 ? a.toFixed(1) : Math.round(a)}`;
+    }
     const lapDiff = (d.gapLaps || 0) - (me.gapLaps || 0);
     if (lapDiff) return `${lapDiff > 0 ? '+' : '−'}${Math.abs(lapDiff)} ${t.lapShort}`;
     // o líder tem gap 0 (o iRacing não manda gap pra ele)

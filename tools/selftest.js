@@ -469,6 +469,18 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('retardatário: entra, sai, só volta depois de 3 s abaixo de 30 s; a menos de 20 s volta na hora', seq.join('') === '-S----S-S', seq.join(''));
 }
 
+// diferença pra mim: funciona mesmo com você e o outro uma volta atrás do líder (ex.: depois de reboque)
+{
+  const b = new StateBuilder(); let st;
+  for (let k = 0; k < 1200; k++) {
+    const t = k / 60; const prog = [3.2, 2.0, 2.1 + t * 40 / L, 1.5, 1.4, 2.15 + t * 40 / L];
+    st = b.build(tel({ SessionTime: 500 + t, CarIdxLapDistPct: prog.map((p) => p % 1), CarIdxLap: prog.map((p) => Math.floor(p) + 1), CarIdxLapCompleted: prog.map((p) => Math.floor(p)) }), session('Race'), { nowMs: k * 16 });
+  }
+  const d5 = st.classes[0].drivers.find((d) => d.idx === 5); const d1 = st.classes[0].drivers.find((d) => d.idx === 1);
+  check('diferença pra mim: carro 5 s na frente aparece', d5.gapMe !== null && Math.abs(d5.gapMe + 5) < 0.6, String(d5.gapMe));
+  check('diferença pra mim: carro atrás (uma volta atrás do líder) também', d1.gapMe !== null && d1.gapMe > 0 && d1.lapsMe === 0, `${d1.gapMe} ${d1.lapsMe}`);
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');
