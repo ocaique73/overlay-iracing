@@ -71,8 +71,9 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .st .st-row, .st .st-row:nth-child(odd) { background: rgba(8, 10, 14, calc(0.58 * var(--st-a, .7) / .7)); border-top-color: rgba(255,255,255,0.05); }
 .st .st-row.me { background: linear-gradient(rgba(255,255,255,.10), rgba(255,255,255,.10)), rgba(18, 20, 24, 0.9); } /* sua linha não fica transparente */
 .st .st-chead, .st .st-totals { background: rgba(8, 10, 14, calc(0.75 * var(--st-a, .7) / .7)); }
-.st-row.trk .pos.up { background: #ff8a80; color: #111; }   /* vai te dar volta */
-.st-row.trk .pos.down { background: #8cc4ff; color: #111; } /* você está dando volta nele */
+.st-row.trk .pos.up { background: #ff8a80; color: #111; }   /* na pista atrás de você */
+.st-row.trk .pos.down { background: #8cc4ff; color: #111; } /* na pista na sua frente */
+.st-row.trk .n { color: #aeb6c2; }                         /* nome mais clarinho: não é da sua briga */
 .st-row.out .n, .st-row.out .pos { opacity: .45; }           /* abandonou / fora da pista */
 .st-row .chk { display: inline-block; width: 14px; height: 10px; margin-left: 6px; flex: none; border-radius: 1px; background: repeating-conic-gradient(#fff 0 25%, #222 0 50%) 0 0/6px 6px; }
 .st-row .trk-tag { margin-left: 6px; font-size: 9px; color: var(--muted); font-style: normal; }

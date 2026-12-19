@@ -109,7 +109,8 @@
     const rb = me < list.length - 1 ? relOf(list[me + 1]) : null; // carro de trás
     for (const r of rel) {
       if (r.isPlayer || r.onPit) continue;
-      if (r.gap !== null && r.gap !== undefined && Math.abs(r.gap) > 30) continue; // só quem está a menos de 30 s de você
+      // só quem está perto: até 25 s na sua frente, até 30 s atrás
+      if (r.gap !== null && r.gap !== undefined && (r.gap > 25 || r.gap < -30)) continue;
       const neighbour = (me > 0 && r.idx === list[me - 1].idx) || (me < list.length - 1 && r.idx === list[me + 1].idx);
       if (neighbour) continue;
       if (r.rel > 0 && r.rel < (ra !== null && ra > 0 ? ra : 0.08)) out.ahead.push(r);
@@ -128,7 +129,7 @@
   }
   function trackRow(r, grid, o, ctx) {
     const g = r.gap; const txt = g === null || g === undefined ? '' : `${g > 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
-    const lap = r.lapState === 1 ? ' up' : r.lapState === -1 ? ' down' : '';
+    const lap = r.rel > 0 ? ' down' : ' up'; // na sua frente = azul, atrás de você = vermelho
     return `<div class="st-row trk${lap}" style="${grid}">
       <span class="pos${lap}">${r.pos || ''}</span>
       <span class="stripe" style="background:${vivid(r.classColor)}"></span>
