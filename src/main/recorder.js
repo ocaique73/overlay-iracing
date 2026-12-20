@@ -19,7 +19,8 @@ class Recorder {
   get active() { return !!this.out; }
   start() {
     fs.mkdirSync(this.dir, { recursive: true });
-    const old = fs.readdirSync(this.dir).filter((f) => f.endsWith('.jsonl.gz')).sort();
+    // limpa só os do mesmo tipo: os automáticos de punição não podem apagar o log que você gravou
+    const old = fs.readdirSync(this.dir).filter((f) => f.endsWith('.jsonl.gz') && f.startsWith(this.prefix + '-')).sort();
     while (old.length >= MAX_FILES) { try { fs.unlinkSync(path.join(this.dir, old.shift())); } catch (e) { /* */ } }
     const d = new Date(); const p = (n) => String(n).padStart(2, '0');
     this.file = path.join(this.dir, `${this.prefix}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jsonl.gz`);

@@ -23,7 +23,8 @@
   const RADAR_MEMORY_S = 3;    // o lado aprendido do spotter vale mais 3 s depois que o carro sai do lado
   const RADAR_KEEP_BONUS_M = 3; // carro que já estava naquele lado ganha essa vantagem na escolha
   const SPOT_CAR_M = 4.7;     // comprimento de um carro: a partir disso o carro do lado já não encosta no seu
-  const SPOT_UNKNOWN_M = 3.0; // sem saber o lado, só mostra se estiver bem sobreposto (colado atrás não conta)
+  const SPOT_LEAD_S = 0.08;   // antecipação do desenho (s)
+  const SPOT_LEAD_MAX_M = 1.2; // no máximo 1,2 m de antecipação
   const RADAR_IN_LANE_M = 5;   // carro na mesma faixa não pode estar mais perto que um carro de distância
 
   function spotterDemand(clr) {
@@ -612,14 +613,23 @@
         // ---------- spotter de barras ----------
         // NÃO espera o "livre" do spotter do iRacing (que chega atrasado): a barra mostra a sobreposição real
         // de cada carro com o seu, pela posição na pista. O iRacing só serve pra dizer DE QUE LADO o carro está.
+        // Um pouquinho de antecipação (SPOT_LEAD_S): os dados chegam e são desenhados com atraso de alguns
+        // centésimos; projeta a posição pra frente pela velocidade com que o carro está passando.
+        const sv = this.spotVel || (this.spotVel = new Map());
         for (const c of near) {
-          const am = Math.abs(c.m);
-          if (am >= SPOT_CAR_M) continue; // não encosta mais no seu carro: some na hora
+          const pv = sv.get(c.idx);
+          let v = 0;
+          if (pv && sessionTime > pv.t && sessionTime - pv.t < 0.5) v = pv.v * 0.5 + ((c.m - pv.m) / (sessionTime - pv.t)) * 0.5;
+          if (!pv || sessionTime !== pv.t) sv.set(c.idx, { m: c.m, t: sessionTime, v });
+          const lead = Math.max(-SPOT_LEAD_MAX_M, Math.min(SPOT_LEAD_MAX_M, v * SPOT_LEAD_S));
+          const m = c.m + lead;
+          if (Math.abs(m) >= SPOT_CAR_M) continue; // não encosta mais no seu carro: some na hora
           const sd = sides.get(c.idx);
-          let side = sd && !sd.guess ? sd.side : lanes.sideOf(c.idx, sessionTime);
-          if (!side && am > SPOT_UNKNOWN_M) continue; // lado desconhecido e pouco sobreposto: pode ser só quem está colado atrás/na frente
-          (side < 0 ? spot.left : side > 0 ? spot.right : spot.unknown).push(Math.round(c.m * 100) / 100);
+          const side = sd && !sd.guess ? sd.side : lanes.sideOf(c.idx, sessionTime);
+          if (!side) continue; // sem saber o lado não desenha (antes pintava os dois lados de amarelo)
+          (side < 0 ? spot.left : spot.right).push(Math.round(m * 100) / 100);
         }
+        if (sv.size > 80) sv.clear();
         const closest = near.reduce((b, c) => (b === null || Math.abs(c.m) < b ? Math.abs(c.m) : b), null);
         // o spotter do iRacing às vezes demora pra "limpar": se não tem nenhum carro a menos de um carro
         // de distância (pra frente ou pra trás), o lado já está livre

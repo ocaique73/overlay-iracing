@@ -440,7 +440,7 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
     const sp = st.spot; seq.push(sp.left.length ? 'E' : sp.right.length ? 'D' : sp.unknown.length ? '?' : '-');
   };
   at(0, -9, 1); at(1, -2.5, 1); at(2, -1, 2); at(3, 2, 2); at(4, 4.5, 2); at(5, 5.2, 2); at(6, 7, 2); at(7, 9, 1);
-  check('barras: chega (lado ainda desconhecido), iRacing confirma esquerda, some ao passar de 1 carro mesmo com iRacing atrasado', seq.join('') === '-?EEE---', seq.join(''));
+  check('barras: só aparece com lado conhecido (sem amarelo dos dois lados), some ao passar de 1 carro mesmo com iRacing atrasado', seq.join('') === '--EE----', seq.join('')); // a 4,5 m e passando rápido já some (antecipação)
 }
 
 // volta com box: entra no log (PIT) com o tempo medido e vira referência do delta se ainda não tem nenhuma

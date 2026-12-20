@@ -157,7 +157,9 @@
   }
   function trackRow(r, grid, o, ctx) {
     const g = r.gap; const txt = g === null || g === undefined ? '' : `${g > 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
-    const lap = r.rel > 0 ? ' down' : ' up'; // na sua frente = azul, atrás de você = vermelho
+    // pela VOLTA, não pela posição na pista: azul = você está dando volta nele (bandeira azul pra ele),
+    // vermelho = ele está te dando volta. Mesma volta (outra categoria): sem cor.
+    const lap = r.lapState === 1 ? ' up' : r.lapState === -1 ? ' down' : '';
     return `<div class="st-row trk${lap}" style="${grid}">
       <span class="pos${lap}">${r.pos || ''}</span>
       <span class="stripe" style="background:${vivid(r.classColor)}"></span>
