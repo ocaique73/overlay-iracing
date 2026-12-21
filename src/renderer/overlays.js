@@ -313,7 +313,10 @@
       if (o.hideInQualify !== false && s.radar && s.radar.qualify && !ctx.edit) { el.innerHTML = ''; return; }
       const L = sp.carM || 4.7; const H = ctx.h - 8; const bw = Math.max(2, Number(o.barW) || 6);
       const sample = ctx.edit && !((sp.left || []).length || (sp.right || []).length);
-      const left = sample ? [1.6] : (sp.left || []); const right = sample ? [-3.2] : (sp.right || []);
+      // antecipação extra escolhida no painel (o state.js já antecipa sp.lead segundos)
+      const extra = Math.max(0, (Number(o.lead) || 0) / 1000 - (sp.lead || 0));
+      const adj = (ms, vs) => ms.map((m, i) => m + Math.max(-2.5, Math.min(2.5, ((vs || [])[i] || 0) * extra))).filter((m) => Math.abs(m) < L);
+      const left = sample ? [1.6] : adj(sp.left || [], sp.leftV); const right = sample ? [-3.2] : adj(sp.right || [], sp.rightV);
       const unk = sample ? [] : (sp.unknown || []);
       // pedaço do seu carro coberto por um carro a m metros (+ = na frente)
       const seg = (m, color) => {

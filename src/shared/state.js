@@ -599,7 +599,7 @@
       const myPaceLine = player ? num(arr(t.CarIdxPaceLine)[playerIdx], -1) : -1;
       radar.formation = paceMode >= 0 && paceMode <= 3 && myPaceLine >= 0;
       const lanes = this.radarLanes || (this.radarLanes = new RadarLanes());
-      const spot = { left: [], right: [], unknown: [], carM: SPOT_CAR_M };
+      const spot = { left: [], right: [], leftV: [], rightV: [], unknown: [], carM: SPOT_CAR_M, lead: SPOT_LEAD_S };
       if (player && player.pct >= 0 && !player.onPit && !ghosts && trackLen > 0) {
         const near = [];
         for (const d of drivers) {
@@ -628,6 +628,7 @@
           const side = sd && !sd.guess ? sd.side : lanes.sideOf(c.idx, sessionTime);
           if (!side) continue; // sem saber o lado não desenha (antes pintava os dois lados de amarelo)
           (side < 0 ? spot.left : spot.right).push(Math.round(m * 100) / 100);
+          (side < 0 ? spot.leftV : spot.rightV).push(Math.round(v * 10) / 10); // velocidade relativa: o painel pode antecipar mais
         }
         if (sv.size > 80) sv.clear();
         const closest = near.reduce((b, c) => (b === null || Math.abs(c.m) < b ? Math.abs(c.m) : b), null);
@@ -667,7 +668,7 @@
         radar.left = 0; radar.right = 0;
       }
       if (radar.formation) { radar.left = 0; radar.right = 0; radar.leftM = []; radar.rightM = []; radar.cars = []; radar.ahead = null; radar.behind = null; }
-      if (radar.formation) { spot.left = []; spot.right = []; spot.unknown = []; }
+      if (radar.formation) { spot.left = []; spot.right = []; spot.leftV = []; spot.rightV = []; spot.unknown = []; }
       radar.near = !!(radar.left || radar.right || radar.cars.length);
       radar.qualify = /qual/i.test(sessionType);
 
