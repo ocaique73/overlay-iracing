@@ -315,9 +315,8 @@
       const sample = ctx.edit && !((sp.left || []).length || (sp.right || []).length);
       // antecipação extra escolhida no painel (o state.js já antecipa sp.lead segundos)
       const extra = Math.max(0, (Number(o.lead) || 0) / 1000 - (sp.lead || 0));
-      const adj = (ms, vs) => ms.map((m, i) => m + Math.max(-2.5, Math.min(2.5, ((vs || [])[i] || 0) * extra))).filter((m) => Math.abs(m) < L);
+      const adj = (ms, vs) => ms.map((m, i) => m + Math.max(-16, Math.min(16, ((vs || [])[i] || 0) * extra))).filter((m) => Math.abs(m) < L);
       const left = sample ? [1.6] : adj(sp.left || [], sp.leftV); const right = sample ? [-3.2] : adj(sp.right || [], sp.rightV);
-      const unk = sample ? [] : (sp.unknown || []);
       // pedaço do seu carro coberto por um carro a m metros (+ = na frente)
       const seg = (m, color) => {
         const top = Math.min(L / 2, m + L / 2); const bot = Math.max(-L / 2, m - L / 2);
@@ -326,7 +325,7 @@
         return `<div class="sb-fill" style="top:${(4 + y1).toFixed(1)}px;height:${(y2 - y1).toFixed(1)}px;background:${color};box-shadow:0 0 6px ${color}"></div>`;
       };
       const bar = (cars, x) => {
-        const fills = cars.map((m) => seg(m, BAR_COLORS[o.barColor] || BAR_COLORS.red)).join('') + unk.map((m) => seg(m, o.barColor === 'yellow' ? '#ffffff' : '#ffd60a')).join(''); // lado incerto (largada)
+        const fills = cars.map((m) => seg(m, BAR_COLORS[o.barColor] || BAR_COLORS.red)).join('');
         return `<div class="sb-bar${ctx.edit ? ' edit' : ''}" style="left:${x}px;width:${bw}px;height:${H}px">${fills}</div>`;
       };
       el.innerHTML = `<div class="sb">${bar(left, 0)}${bar(right, ctx.w - bw)}</div>`;
@@ -358,7 +357,7 @@
         if (!count) return '';
         const len = W * (count > 1 ? 0.32 : 0.25);
         const x = dir < 0 ? cx - carW / 2 - 3 - len : cx + carW / 2 + 3;
-        const id = r.unsure ? (dir < 0 ? 'ul' : 'ur') : (dir < 0 ? 'rl' : 'rr'); // amarelo = largada, lado incerto
+        const id = dir < 0 ? 'rl' : 'rr';
         const yOff = clampM(m) * pxm;
         return `<rect x="${x}" y="${cy - carH * 0.5 - yOff}" width="${len}" height="${carH}" rx="${carH * 0.14}" fill="url(#${id})" filter="url(#blurS)"/>`;
       };
@@ -381,8 +380,6 @@
           <radialGradient id="yf" cx="0.5" cy="1" r="1"><stop offset="0" stop-color="#ffd400" stop-opacity="1"/><stop offset="0.6" stop-color="#f0b400" stop-opacity="0.7"/><stop offset="1" stop-color="#e0a800" stop-opacity="0"/></radialGradient>
           <linearGradient id="rl" x1="1" x2="0"><stop offset="0" stop-color="#ff1e1e"/><stop offset="0.55" stop-color="#e60000" stop-opacity="0.85"/><stop offset="1" stop-color="#e60000" stop-opacity="0"/></linearGradient>
           <linearGradient id="rr" x1="0" x2="1"><stop offset="0" stop-color="#ff1e1e"/><stop offset="0.55" stop-color="#e60000" stop-opacity="0.85"/><stop offset="1" stop-color="#e60000" stop-opacity="0"/></linearGradient>
-          <linearGradient id="ul" x1="1" x2="0"><stop offset="0" stop-color="#ffd60a"/><stop offset="0.55" stop-color="#f0b400" stop-opacity="0.85"/><stop offset="1" stop-color="#f0b400" stop-opacity="0"/></linearGradient>
-          <linearGradient id="ur" x1="0" x2="1"><stop offset="0" stop-color="#ffd60a"/><stop offset="0.55" stop-color="#f0b400" stop-opacity="0.85"/><stop offset="1" stop-color="#f0b400" stop-opacity="0"/></linearGradient>
           <linearGradient id="fadeV" gradientUnits="userSpaceOnUse" x1="0" y1="${H * 0.14}" x2="0" y2="${H * 0.86}">
             <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.9"/>
             <stop offset="0.7" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>

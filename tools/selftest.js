@@ -436,7 +436,7 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   const b = new StateBuilder(); const seq = [];
   const at = (k, m, clr) => {
     const me = 0.5; const pct = [0.2, 0.3, me, me + m / L, 0.7, 0.8];
-    const st = b.build(tel({ SessionTime: 9000 + k * 0.05, CarLeftRight: clr, CarIdxLapDistPct: pct, CarIdxLap: Array(N).fill(3), CarIdxLapCompleted: Array(N).fill(2) }), session('Race'), { nowMs: k * 50 });
+    const st = b.build(tel({ SessionTime: 9000 + k * 0.25, CarLeftRight: clr, CarIdxLapDistPct: pct, CarIdxLap: Array(N).fill(3), CarIdxLapCompleted: Array(N).fill(2) }), session('Race'), { nowMs: k * 50 });
     const sp = st.spot; seq.push(sp.left.length ? 'E' : sp.right.length ? 'D' : sp.unknown.length ? '?' : '-');
   };
   at(0, -9, 1); at(1, -2.5, 1); at(2, -1, 2); at(3, 2, 2); at(4, 4.5, 2); at(5, 5.2, 2); at(6, 7, 2); at(7, 9, 1);
@@ -481,20 +481,31 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('diferença pra mim: carro atrás (uma volta atrás do líder) também', d1.gapMe !== null && d1.gapMe > 0 && d1.lapsMe === 0, `${d1.gapMe} ${d1.lapsMe}`);
 }
 
-// largada: o spotter do iRacing fica mudo ~10 s; a gente avisa mesmo assim (lado incerto = amarelo nos dois lados)
+// largada: com o spotter do iRacing mudo não dá pra saber o lado → não mostra nada; quando ele acorda, só o lado certo
 {
   const b = new StateBuilder(); const seq = []; let T = 700;
   const at = (dt, state, m, clr, extra) => {
     T += dt; const pct = [0.3, 0.32, 0.02, 0.02 + m / L, 0.9, 0.95];
     const st = b.build(tel(Object.assign({ SessionTime: T, SessionState: state, CarLeftRight: clr, CarIdxLapDistPct: pct, CarIdxLap: Array(N).fill(1), CarIdxLapCompleted: Array(N).fill(0) }, extra || {})), session('Race'), { nowMs: T * 1000 });
-    const sp = st.spot; seq.push((sp.left.length ? 'E' : '') + (sp.right.length ? 'D' : '') + (sp.unknown.length ? '?' : '') + (st.radar.unsure ? 'u' : '') || '-'); return st;
+    const sp = st.spot; seq.push((sp.left.length ? 'E' : '') + (sp.right.length ? 'D' : '') + (sp.unknown.length ? '?' : '') || '-'); return st;
   };
   at(0, 3, -8, 1); at(1, 4, -8, 1); at(1, 4, -6, 1); at(1, 4, -2, 1); at(1, 4, 2, 1); at(1, 4, 6, 1); at(5, 4, 2, 2); at(1, 4, 2, 1); at(10, 4, 1, 1);
-  check('largada: avisa com o iRacing mudo, passa pro lado certo quando ele acorda, e depois não chuta mais', seq.join(' ') === '- - - ?u ?u - E E -', seq.join(' '));
+  check('largada: iRacing mudo não mostra nada (nunca os dois lados); quando ele acorda, só o lado certo', seq.join(' ') === '- - - - - - E E -', seq.join(' '));
   seq.length = 0; const b3 = new StateBuilder();
   const pct3 = [0.3, 0.02 - 1 / L, 0.02, 0.02 + 1 / L, 0.9, 0.95];
   const s3 = b3.build(tel({ SessionTime: 50, SessionState: 4, CarLeftRight: 4, CarIdxLapDistPct: pct3, CarIdxLap: Array(N).fill(1), CarIdxLapCompleted: Array(N).fill(0) }), session('Race'), { nowMs: 1 });
   check('barras: carro dos dois lados sem histórico acende as duas', s3.spot.left.length === 1 && s3.spot.right.length === 1, JSON.stringify(s3.spot));
+}
+
+// antecipação proporcional à velocidade da passagem (em metros): rápido antecipa mais, sem corte
+{
+  const leadOf = (v) => {
+    const b = new StateBuilder(); let st; let m = 0;
+    for (let k = 0; k <= 20; k++) { m = -v + k * 0.05 * v; const pct = [0.2, 0.3, 0.5, 0.5 + m / L, 0.7, 0.8]; st = b.build(tel({ SessionTime: 100 + k * 0.05, CarLeftRight: 2, CarIdxLapDistPct: pct, CarIdxLap: Array(N).fill(3), CarIdxLapCompleted: Array(N).fill(2) }), session('Race'), { nowMs: k * 50 }); }
+    return st.spot.left.length ? st.spot.left[0] - m : NaN;
+  };
+  const slow = leadOf(3); const fast = leadOf(30);
+  check('barras: antecipação cresce com a velocidade da passagem', Math.abs(slow - 0.24) < 0.05 && Math.abs(fast - 2.4) < 0.2, `${slow} ${fast}`);
 }
 
 // volante: botão aperta só uma vez, direcional manda o lado certo

@@ -24,11 +24,7 @@
   const RADAR_KEEP_BONUS_M = 3; // carro que já estava naquele lado ganha essa vantagem na escolha
   const SPOT_CAR_M = 4.7;     // comprimento de um carro: a partir disso o carro do lado já não encosta no seu
   const SPOT_LEAD_S = 0.08;   // antecipação do desenho (s)
-  const SPOT_LEAD_MAX_M = 1.2; // no máximo 1,2 m de antecipação
-  // Nos ~10 s depois da largada o iRacing deixa o spotter mudo (CarLeftRight = livre mesmo com carro colado).
-  // Medido nos logs: 0% de aviso até +10 s, quase 100% depois.
-  const SPOT_START_MUTE_S = 11;
-  const SPOT_START_M = 4.4;
+  const SPOT_LEAD_MAX_M = 8;  // só trava de segurança. Era 1,2 m e cortava a antecipação justo nas passagens rápidas (erro de 1,3 m; sem o corte, 0,03 m)
   const RADAR_IN_LANE_M = 5;   // carro na mesma faixa não pode estar mais perto que um carro de distância
 
   function spotterDemand(clr) {
@@ -593,7 +589,7 @@
 
       // ---------- radar ----------
       const clr = num(t.CarLeftRight, 0);
-      const radar = { left: 0, right: 0, ahead: null, behind: null, sideOffset: 0, leftM: [], rightM: [], cars: [], formation: false, unsure: false };
+      const radar = { left: 0, right: 0, ahead: null, behind: null, sideOffset: 0, leftM: [], rightM: [], cars: [], formation: false };
       const dem = spotterDemand(clr);
       radar.left = dem.l; radar.right = dem.r;
       // quali solo (Lone Qualify): os outros carros são fantasmas, não existem na pista
@@ -604,12 +600,8 @@
       // já em bandeira verde (sem amarela) não é mais formação: na largada em movimento tem que avisar na hora
       const underGreen = isRace && num(t.SessionState, 0) === 4 && !(num(t.SessionFlags, 0) & (FLAG.caution | FLAG.cautionWaving | FLAG.oneLapToGreen));
       radar.formation = paceMode >= 0 && paceMode <= 3 && myPaceLine >= 0 && !underGreen;
-      // largada: enquanto o spotter do iRacing está mudo, a gente avisa pela posição na pista.
-      // O iRacing não diz de que lado o carro está, então acende os dois lados em AMARELO (= tem carro, lado incerto).
-      const greenAt = this.progFix ? this.progFix.greenAt : null;
-      if (greenAt === null || this.spotGreen !== greenAt) { this.spotGreen = greenAt; this.spotHeard = false; }
-      if (clr >= 2) this.spotHeard = true;
-      const muted = isRace && greenAt !== null && sessionTime - greenAt < SPOT_START_MUTE_S && !this.spotHeard;
+      // Nos ~10 s depois da largada o iRacing deixa o spotter mudo (CarLeftRight = livre mesmo com carro colado).
+      // Sem ele não dá pra saber o lado: não mostra nada (o Caique prefere assim a acender os dois lados).
       const lanes = this.radarLanes || (this.radarLanes = new RadarLanes());
       const spot = { left: [], right: [], leftV: [], rightV: [], unknown: [], carM: SPOT_CAR_M, lead: SPOT_LEAD_S };
       if (player && player.pct >= 0 && !player.onPit && !ghosts && trackLen > 0) {
@@ -640,11 +632,7 @@
           const sd = sides.get(c.idx);
           if (sd && sd.guess) { both.push(m); continue; } // carro dos dois lados: acende os dois (só não sabe quem é quem)
           const side = sd ? sd.side : lanes.sideOf(c.idx, sessionTime);
-          if (!side) {
-            // sem saber o lado só avisa na largada, com o iRacing mudo; fora disso não desenha
-            if (muted && Math.abs(m) < SPOT_START_M) spot.unknown.push(Math.round(m * 100) / 100);
-            continue;
-          }
+          if (!side) continue; // sem saber o lado não desenha
           (side < 0 ? spot.left : spot.right).push(Math.round(m * 100) / 100);
           (side < 0 ? spot.leftV : spot.rightV).push(Math.round(v * 10) / 10); // velocidade relativa: o painel pode antecipar mais
         }
@@ -659,7 +647,7 @@
         // de distância (pra frente ou pra trás), o lado já está livre
         const stale = (radar.left || radar.right) && (closest === null || closest > RADAR_CLEAR_M);
         if (stale) { radar.left = 0; radar.right = 0; }
-        let guessed = false; const unsure = [];
+        let guessed = false;
         for (const c of near) {
           const sd = stale ? null : sides.get(c.idx);
           if (sd) {
@@ -671,7 +659,6 @@
           // carro fora do lado: na faixa lembrada (acabou de passar pela esquerda = continua desenhado à esquerda)
           const lane = lanes.sideOf(c.idx, sessionTime);
           let m = c.m;
-          if (muted && lane === 0 && Math.abs(m) < SPOT_START_M) { unsure.push(m); continue; } // largada, lado incerto
           // sem aviso do spotter, um carro "sobreposto" é ruído da posição na pista: fica a um carro de distância
           if (lane === 0 && Math.abs(m) < RADAR_IN_LANE_M) m = m >= 0 ? RADAR_IN_LANE_M : -RADAR_IN_LANE_M;
           radar.cars.push({ m, lane });
@@ -679,10 +666,6 @@
           if (m <= -4.5 && (radar.behind === null || m > radar.behind)) radar.behind = m;
         }
         if (guessed) { radar.leftM = [0]; radar.rightM = [0]; }
-        if (unsure.length && !radar.leftM.length && !radar.rightM.length) {
-          unsure.sort((a, b) => Math.abs(a) - Math.abs(b));
-          radar.unsure = true; radar.left = 1; radar.right = 1; radar.leftM = [unsure[0]]; radar.rightM = [unsure[0]];
-        }
         // o mais perto de cada lado primeiro
         radar.leftM.sort((a, b) => Math.abs(a) - Math.abs(b)); radar.rightM.sort((a, b) => Math.abs(a) - Math.abs(b));
         // spotter avisou mas não deu pra saber a distância (dado atrasado): desenha do lado, na altura do seu carro
@@ -695,7 +678,7 @@
         lanes.update(sessionTime, [], 0);
         radar.left = 0; radar.right = 0;
       }
-      if (radar.formation) { radar.unsure = false; radar.left = 0; radar.right = 0; radar.leftM = []; radar.rightM = []; radar.cars = []; radar.ahead = null; radar.behind = null; }
+      if (radar.formation) { radar.left = 0; radar.right = 0; radar.leftM = []; radar.rightM = []; radar.cars = []; radar.ahead = null; radar.behind = null; }
       if (radar.formation) { spot.left = []; spot.right = []; spot.leftV = []; spot.rightV = []; spot.unknown = []; }
       radar.near = !!(radar.left || radar.right || radar.cars.length);
       radar.qualify = /qual/i.test(sessionType);

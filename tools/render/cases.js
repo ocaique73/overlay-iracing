@@ -115,8 +115,6 @@
   add('Radar estilo barras (laranja): lado a lado', 'radar', 420, 120, Object.assign({}, race, { spot: { left: [0.3], right: [-0.5], unknown: [], carM: 4.7 } }), { look: 'bars', barW: 6, barColor: 'orange' });
   const sepState = (() => { const st = JSON.parse(JSON.stringify(relState)); const L = st.classes[0].drivers; L[0].finished = true; L[2].out = true; st.relative = st.relative.filter((r) => r.idx !== 91); st.relative.find((r) => r.idx === 90).lapState = 1; return st; })();
   add('Classificação: divisão marcada, bandeirada, abandonou (apagado), retardatário com posição vermelha', 'standings', 420, 160, sepState, { gapMode: 'me', onTrack: true, tireCmp: true, opacity: 70 });
-  add('Largada (lado incerto): barras', 'radar', 420, 120, Object.assign({}, race, { spot: { left: [], right: [], unknown: [1.2], carM: 4.7 } }), { look: 'bars', barW: 6, barColor: 'red' });
-  add('Largada (lado incerto): radar', 'radar', 180, 200, Object.assign({}, race, { radar: { left: 1, right: 1, leftM: [1.2], rightM: [1.2], cars: [], ahead: null, behind: null, near: true, unsure: true } }), { opacity: 80 });
   add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 
