@@ -26,7 +26,7 @@ function run(name, cars, seconds, opts = {}) {
     const pPct = (P0 + (k * dt * 40) / L) % 1; // você a 40 m/s
     const pct = Array(N).fill(-1); pct[PLAYER] = pPct;
     for (const c of live) pct[c.idx] = ((pPct + c.m / L) % 1 + 1) % 1;
-    const tel = { SessionNum: 0, SessionState: 4, SessionFlags: 4, PlayerCarIdx: PLAYER, IsOnTrack: 1, PlayerTrackSurface: 3, SessionTime: T,
+    const tel = { SessionNum: 0, SessionState: opts.state || 4, SessionFlags: 4, PlayerCarIdx: PLAYER, IsOnTrack: 1, PlayerTrackSurface: 3, SessionTime: T,
       CarLeftRight: clr, PaceMode: opts.paceMode !== undefined ? opts.paceMode : 4, CarIdxPaceLine: opts.paceLine || Array(N).fill(-1),
       CarIdxLapDistPct: pct, CarIdxLap: pct.map((p) => (p < 0 ? -1 : 3)), CarIdxLapCompleted: pct.map((p) => (p < 0 ? -1 : 2)),
       CarIdxTrackSurface: pct.map((p) => (p < 0 ? -1 : 3)), CarIdxOnPitRoad: Array(N).fill(false) };

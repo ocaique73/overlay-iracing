@@ -292,7 +292,7 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   // fila formada atrás do carro-madrinha: sem aviso
   {
     let shown = 0;
-    run('formação', [{ idx: 1, m0: 0.5, v: 0, lane: 1 }, { idx: 2, m0: 8, v: 0, lane: 0 }], 3, { paceMode: 1, paceLine: [0, 1, 0, -1, -1, -1], check: (r) => { if (r.near) shown++; } });
+    run('formação', [{ idx: 1, m0: 0.5, v: 0, lane: 1 }, { idx: 2, m0: 8, v: 0, lane: 0 }], 3, { state: 3, paceMode: 1, paceLine: [0, 1, 0, -1, -1, -1], check: (r) => { if (r.near) shown++; } });
     check('radar: sem aviso com a fila formada atrás do carro-madrinha', shown === 0, `${shown} quadros com aviso`);
   }
   // três lado a lado que já começa junto (ninguém estava do lado antes): não chuta, desenha os dois lados no seu carro
@@ -479,6 +479,22 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   const d5 = st.classes[0].drivers.find((d) => d.idx === 5); const d1 = st.classes[0].drivers.find((d) => d.idx === 1);
   check('diferença pra mim: carro 5 s na frente aparece', d5.gapMe !== null && Math.abs(d5.gapMe + 5) < 0.6, String(d5.gapMe));
   check('diferença pra mim: carro atrás (uma volta atrás do líder) também', d1.gapMe !== null && d1.gapMe > 0 && d1.lapsMe === 0, `${d1.gapMe} ${d1.lapsMe}`);
+}
+
+// largada: o spotter do iRacing fica mudo ~10 s; a gente avisa mesmo assim (lado incerto = amarelo nos dois lados)
+{
+  const b = new StateBuilder(); const seq = []; let T = 700;
+  const at = (dt, state, m, clr, extra) => {
+    T += dt; const pct = [0.3, 0.32, 0.02, 0.02 + m / L, 0.9, 0.95];
+    const st = b.build(tel(Object.assign({ SessionTime: T, SessionState: state, CarLeftRight: clr, CarIdxLapDistPct: pct, CarIdxLap: Array(N).fill(1), CarIdxLapCompleted: Array(N).fill(0) }, extra || {})), session('Race'), { nowMs: T * 1000 });
+    const sp = st.spot; seq.push((sp.left.length ? 'E' : '') + (sp.right.length ? 'D' : '') + (sp.unknown.length ? '?' : '') + (st.radar.unsure ? 'u' : '') || '-'); return st;
+  };
+  at(0, 3, -8, 1); at(1, 4, -8, 1); at(1, 4, -6, 1); at(1, 4, -2, 1); at(1, 4, 2, 1); at(1, 4, 6, 1); at(5, 4, 2, 2); at(1, 4, 2, 1); at(10, 4, 1, 1);
+  check('largada: avisa com o iRacing mudo, passa pro lado certo quando ele acorda, e depois não chuta mais', seq.join(' ') === '- - - ?u ?u - E E -', seq.join(' '));
+  seq.length = 0; const b3 = new StateBuilder();
+  const pct3 = [0.3, 0.02 - 1 / L, 0.02, 0.02 + 1 / L, 0.9, 0.95];
+  const s3 = b3.build(tel({ SessionTime: 50, SessionState: 4, CarLeftRight: 4, CarIdxLapDistPct: pct3, CarIdxLap: Array(N).fill(1), CarIdxLapCompleted: Array(N).fill(0) }), session('Race'), { nowMs: 1 });
+  check('barras: carro dos dois lados sem histórico acende as duas', s3.spot.left.length === 1 && s3.spot.right.length === 1, JSON.stringify(s3.spot));
 }
 
 // volante: botão aperta só uma vez, direcional manda o lado certo
