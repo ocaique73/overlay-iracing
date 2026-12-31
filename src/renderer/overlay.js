@@ -7,7 +7,7 @@
   const api = window.overlayAPI;
   const root = document.getElementById('content');
   const frame = document.getElementById('frame');
-  let cfg = null; let state = null; let dirty = true;
+  let cfg = null; let state = null; let dirty = true; let pmWasOpen = false;
   document.body.dataset.overlay = id;
   // menu de box: também lê o volante pela API de controles (reserva do joystick do Windows)
   if (id === 'pitmenu' && window.PadReader) window.PadReader.start((e) => window.overlayAPI.padEvent(Object.assign({ src: 'overlay' }, e)));
@@ -95,6 +95,12 @@
     root.classList.toggle('hidden', !visible && !ctx.edit);
     if (!visible) { root.innerHTML = ctx.edit ? `<div class="waiting">${t.waiting}</div>` : ''; return; }
     try { mod.render(root, state, ctx); } catch (err) { console.error(err); }
+    if (id === 'pitmenu' && api) {
+      // avisa quando o menu realmente apareceu na tela (vai pro volante.txt, pra medir a demora)
+      const open = !!(state.pitMenu && state.pitMenu.open);
+      if (open && !pmWasOpen) requestAnimationFrame(() => requestAnimationFrame(() => api.padEvent({ type: 'drawn', src: 'overlay' })));
+      pmWasOpen = open;
+    }
   }
 
   buildFrame();

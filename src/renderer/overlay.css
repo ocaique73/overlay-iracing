@@ -347,3 +347,5 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .pact.warn svg { width: 30px; height: 30px; }
 .pact.blink svg { animation: stopblink .7s steps(1) infinite; }
 @keyframes stopblink { 50% { opacity: .15; } }
+/* menu de box fechado: pronto, mas invisível */
+.pm-off { opacity: .004; }

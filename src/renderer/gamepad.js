@@ -2,8 +2,11 @@
 // Segunda forma de ler o volante (a primeira é o joystick do Windows, no processo principal):
 // a API de controles do Chromium. Manda os botões apertados e o direcional (setinhas do volante) pro main.
 (function () {
-  function start(send, diag) {
-    if (!navigator.getGamepads || !send) return;
+  function start(send0, diag) {
+    // 'wait' = quanto tempo o aperto ficou esperando até a gente ler; 'sent' = hora do envio (pra medir demora)
+    let cur = null;
+    const send = (e) => send0(Object.assign({ sent: Date.now(), wait: cur && cur.timestamp ? Math.round(performance.now() - cur.timestamp) : 0 }, e));
+    if (!navigator.getGamepads || !send0) return;
     const prev = {}; let lastList = '';
     // direcional no formato "hat" (volantes como o G29): um eixo que vai de -1 (cima) andando de 2/7 no sentido horário;
     // solto ele fica acima de 1 (~1.28)
@@ -29,6 +32,7 @@
       const list = pads.map((g) => `${g.index}:${g.id} (${g.buttons.length} botões, ${g.axes.length} eixos, ${g.mapping || 'sem padrão'})`).join(' | ');
       if (list !== lastList) { lastList = list; send({ type: 'devices', list }); }
       for (const g of pads) {
+        cur = g;
         const p = prev[g.index] || { b: [], dir: null, hatAxis: -1 };
         // o direcional (hat) é o único eixo que sai de -1..1 quando está solto
         if (p.hatAxis < 0) { const i = g.axes.findIndex((v) => Math.abs(v) > 1.01); if (i >= 0) { p.hatAxis = i; send({ type: 'info', text: `direcional achado no eixo ${i} (solto = ${g.axes[i].toFixed(3)})` }); } }
@@ -50,7 +54,7 @@
         else if (d && d === p.dir) send({ type: 'povHold', dir: d, id: 'gp' + g.index });
         p.dir = d;
       }
-    }, 33); // 30x por segundo sobra pra botão, e pesa metade
+    }, diag ? 33 : 16); // no painel 30x por segundo sobra; no menu de box lê a 60x, pra abrir na hora
   }
   window.PadReader = { start };
 })();

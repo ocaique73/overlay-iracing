@@ -130,6 +130,8 @@
   add('Conserto: carro 100%', 'flags', 420, 110, fl(null, null, { inStall: true, repairDone: true }));
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 
+  add('Menu de box fechado mas pronto (invisível)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: Object.assign({}, pmState.pitMenu, { open: false }) }));
+
   const errors = [];
   for (const c of cases) {
     const wrap = document.createElement('div'); wrap.className = 'case';

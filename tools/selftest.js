@@ -542,6 +542,34 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('punição sem tipo certo: não chuta; passou reto e continuou → era parar', /pitRoad\/null/.test(r) && /notServed\/stop$/.test(r), r);
 }
 
+// o iRacing só manda os carros mais perto: quem some dos dados continua correndo; abandono é outra coisa
+{
+  const b = new StateBuilder(); let st; const seen = { 0: new Set(), 1: new Set(), 5: new Set() }; let order1 = '';
+  let ses = session('Race'); const yaml = (laps, out) => { ses = JSON.parse(JSON.stringify(ses)); ses.SessionInfo.Sessions[1].ResultsPositions = Array.from({ length: N }, (_, i) => ({ CarIdx: i, Position: i + 1, ClassPosition: i, LapsComplete: laps[i], ReasonOutId: out[i] })); };
+  const T = 100; let last = -1; // todo mundo a 100 s por volta
+  for (let k = 0; k < 4 * 420; k++) {
+    const time = k / 4; const prog = [0.5, 0.45, 0.4, 0.35, 0.3, 0.25].map((p) => 2 + p + time / T);
+    if (time > 60) prog[5] = 2 + 0.25 + 60 / T; // o último bate aos 60 s
+    const vis = [!(time > 50 && time < 330), true, true, true, true, time < 65];
+    const lapsNow = prog.map(Math.floor);
+    if (Math.floor(time / 20) !== last) { last = Math.floor(time / 20); yaml(lapsNow, [0, 0, 0, 0, 0, time > 100 ? 1 : 0]); }
+    st = b.build(tel({ SessionTime: 6000 + time, CarIdxBestLapTime: Array(N).fill(T), CarIdxLastLapTime: Array(N).fill(T), CarIdxLapDistPct: prog.map((p, i) => (vis[i] ? p % 1 : -1)), CarIdxTrackSurface: vis.map((v) => (v ? 3 : -1)), CarIdxLap: lapsNow.map((x, i) => (vis[i] ? x + 1 : -1)), CarIdxLapCompleted: lapsNow.map((x, i) => (vis[i] ? x : -1)) }), ses, { nowMs: k * 250 });
+    const L2 = st.classes[0].drivers; for (const i of [0, 1, 5]) seen[i].add(L2.find((d) => d.idx === i).out);
+    if (time > 60 && time < 320 && L2[0].idx !== 0) order1 = `${time}: ${order(st)}`;
+  }
+  const L2 = st.classes[0].drivers;
+  check('carro que o iRacing parou de mandar não vira "fora"', !seen[0].has(true) && !seen[1].has(true));
+  check('e continua líder enquanto está sumido', order1 === '', order1);
+  check('quem abandonou de verdade aparece "fora"', L2.find((d) => d.idx === 5).out === true);
+}
+
+// menu fechado: as linhas continuam vindo, pro overlay deixar pronto e abrir na hora
+{
+  const { PitMenu } = require('../src/main/pitmenu');
+  const pm = new PitMenu(() => true, () => true); pm.update({ pit: { service: { flags: 0, fuel: 0, compound: 0, tires: [{ idx: 0, name: 'Dry' }], frAvail: 0, tc: null } }, fuel: {} }, 1000); const v = pm.view();
+  check('menu de box fechado já vem montado', v.open === false && v.rows.length > 3, JSON.stringify(v.rows));
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

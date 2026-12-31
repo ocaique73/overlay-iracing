@@ -384,7 +384,17 @@
         pf.prevPct[d.idx] = d.pct;
       }
 
+      // O iRacing só manda os carros mais perto (serverTransmitMaxCars, 20 de fábrica). Quem não coube some dos
+      // dados, mas continua correndo: NÃO é abandono. Abandono = o iRacing diz (ReasonOut) ou passou bem mais que
+      // uma volta sem completar nenhuma. Enquanto isso a distância dele é estimada pelo ritmo.
+      if (this.outSrc !== s || this.outNum !== num(t.SessionNum, 0)) {
+        this.outSrc = s; this.outNum = num(t.SessionNum, 0); this.outInfo = {};
+        this.outPrevAt = this.outAt === undefined ? sessionTime : this.outAt; this.outAt = sessionTime;
+        const so = arr((s.SessionInfo || {}).Sessions).find((x) => num(x.SessionNum, -1) === this.outNum) || arr((s.SessionInfo || {}).Sessions)[this.outNum] || {};
+        for (const r of arr(so.ResultsPositions)) this.outInfo[r.CarIdx] = { out: num(r.ReasonOutId, 0) !== 0, laps: num(r.LapsComplete, -1) };
+      }
       const tow = this.tow || (this.tow = {});
+      const topLaps = drivers.reduce((m, d) => (d.inWorld && d.lapsDone > m ? d.lapsDone : m), 0);
       for (const d of drivers) {
         const prev = tow[d.idx] || {};
         const inWorld = d.surface !== -1 && d.pct >= 0;
@@ -398,7 +408,30 @@
         // na garagem fica parado na última distância conhecida (quem para no box cai naturalmente).
         // Antes ia pela posição oficial, que no 1º giro ainda é a do grid e jogava quem estava no box na frente.
         d.rankProg = inWorld ? live : (towed ? towed.prog : (prev.prog !== undefined && prev.prog !== null ? prev.prog : null));
-        tow[d.idx] = { racing: racingNow, prog: live !== null ? live : prev.prog, towed };
+        const info = this.outInfo[d.idx] || {};
+        let hidden = null; // desde quando sumiu dos dados
+        d.retired = !!info.out; d.raceOut = isRace;
+        if (isRace && !inWorld && !d.isPlayer && d.rankProg !== null && !d.retired) {
+          hidden = prev.hidden && sessionTime >= prev.hidden.at ? prev.hidden : { at: sessionTime, prog: d.rankProg, moving: !!prev.racing };
+          const lapT = d.best > 0 && d.last >= d.best && d.last < d.best * 1.1 ? d.last : d.best > 0 ? d.best * 1.03 : (d.classEstLap > 0 ? d.classEstLap * 1.05 : 100);
+          if (info.laps > 0 && info.laps + 1 > hidden.prog + 0.02) {
+            // completou volta: está correndo. O aviso chega atrasado, então ele já andou um pouco depois da linha:
+            // vale a estimativa, no máximo o que dava pra andar desde o aviso anterior
+            const line = info.laps + 1; const was = hidden.prog + (hidden.moving ? (sessionTime - hidden.at) / lapT : 0);
+            const late = Math.max(0, Math.min(0.9, (sessionTime - this.outPrevAt) / lapT));
+            hidden = { at: sessionTime, prog: Math.max(line, Math.min(was, line + late)), moving: true };
+          }
+          const est = hidden.prog + (hidden.moving ? (sessionTime - hidden.at) / lapT : 0);
+          const nextLine = Math.floor(hidden.prog + 1e-6) + 1 - 0.002; // sem o iRacing confirmar, não passa da linha
+          const news = Math.min(0.5, Math.max(0, sessionTime - this.outAt) / lapT); // o que pode ter andado desde o último aviso do iRacing
+          d.rankProg = Math.min(est, Math.max(hidden.prog, nextLine + news));
+          d.retired = est > nextLine + 0.6 || (!hidden.moving && sessionTime - hidden.at > lapT * 1.5);
+          if (d.retired) d.rankProg = hidden.prog; // parou mesmo: vale o último ponto conhecido
+          d.estimated = true;
+          d.progress += d.rankProg - prev.prog; // a mesma estimativa vale pra diferença de tempo e de voltas
+        }
+        if (isRace && !inWorld && d.rankProg === null && !(info.laps > 0) && topLaps >= 2) d.retired = true; // líder já deu 2 voltas e ele nenhuma: nem largou
+        tow[d.idx] = { racing: racingNow, prog: live !== null ? live : prev.prog, towed, hidden };
       }
 
       // depois da bandeirada: quem cruzou a linha terminou e fica parado na posição (passar alguém na
@@ -512,7 +545,13 @@
           if (!leader || d === leader) continue;
           if (liveRace) {
             const lapsBehind = Math.floor(leader.progress - d.progress);
+            if (d.finished && leader.finished) { // os dois terminaram: vale a hora da bandeirada, não a volta de desaceleração
+              const fl = Math.round(leader.rankProg - d.rankProg);
+              if (fl >= 1) d.gapLaps = fl; else d.gap = Math.max(0, d.finishedAt - leader.finishedAt);
+              continue;
+            }
             if (lapsBehind >= 1) { d.gapLaps = lapsBehind; continue; }
+            if (d.estimated || leader.estimated) { d.gap = Math.max(0, leader.progress - d.progress) * (d.classEstLap > 0 ? d.classEstLap : 100); continue; }
             const lc = this.cars[leader.idx]; const dc = this.cars[d.idx];
             if (lc && dc && lc.cpt && dc.cpt && dc.cpIdx !== undefined) {
               const tl = lc.cpt.get(dc.cpIdx); const td = dc.cpt.get(dc.cpIdx);
@@ -531,12 +570,17 @@
             if (d === player) continue;
             if (liveRace) {
               if (d.progress === undefined || d.progress === null || player.progress === undefined || player.progress === null) continue;
+              if (d.finished && player.finished) {
+                const fl = Math.round(d.rankProg - player.rankProg);
+                if (fl) d.lapsMe = fl; else d.gapMe = d.finishedAt - player.finishedAt;
+                continue;
+              }
               const diff = d.progress - player.progress; // + = na sua frente
               if (Math.abs(diff) >= 1) { d.lapsMe = diff > 0 ? Math.floor(diff) : -Math.floor(-diff); continue; }
               const dc = this.cars[d.idx];
               const A = diff > 0 ? dc : pc; const B = diff > 0 ? pc : dc; // A na frente, B atrás
               let g = null;
-              if (A && B && A.cpt && B.cpt && B.cpIdx !== undefined) {
+              if (!d.estimated && A && B && A.cpt && B.cpt && B.cpIdx !== undefined) {
                 const ta = A.cpt.get(B.cpIdx); const tb = B.cpt.get(B.cpIdx);
                 if (ta !== undefined && tb !== undefined && tb >= ta) g = tb - ta;
               }
@@ -1298,8 +1342,12 @@
           else if (pp > 0.75 && pct < 0.25) c.adj = c.adj === -1 ? 0 : 1; // fração zerou: espera a contagem (ou fecha o -1)
           else if (pct >= 0.25 && pct <= 0.75) c.adj = 0; // longe da linha: nunca tem correção
           else if (c.adj === 1 && pct > 0.75) c.adj = 0;
+          // a contagem e a fração se acertam em menos de 1 s. Se não acertou, não foi a linha: foi reboque pro box
+          // (ou sumiu dos dados e voltou). Sem isso o carro rebocado ganhava uma volta de graça.
+          if (c.adj === 0) c.adjAt = undefined; else if (c.adjAt === undefined) c.adjAt = time;
+          if (c.adj !== 0 && (time - c.adjAt > 2 || time < c.adjAt || (c.progT !== undefined && time - c.progT > 1.5))) { c.adj = 0; c.adjAt = undefined; }
         }
-        c.progPct = pct; c.progLaps = lapsDone;
+        c.progT = time; c.progPct = pct; c.progLaps = lapsDone;
         const prog = lapsDone + pct + c.adj;
         // tempo em que o carro passou por cada um dos 100 pontos da volta (pra calcular gap em segundos)
         const idx = Math.floor(prog * GAP_CP);
@@ -1413,7 +1461,7 @@
       best: d.best, last: d.last, lastLapAt: d.lastLapAt,
       sectorsLast: d.sectorsLast.slice(), sectorsBest: d.sectorsBest.slice(),
       onPit: d.onPit, isPlayer: d.isPlayer, lapsDone: d.lapsDone, flair: d.flair, finished: !!d.finished,
-      out: !d.inWorld && !d.finished && !d.isPlayer, // fora da pista (abandonou / no reboque / desconectou)
+      out: (d.raceOut ? !!d.retired : !d.inWorld) && !d.finished && !d.isPlayer, // corrida: só abandono de verdade; treino/quali: não está na pista
       tire: d.tire, tireName: d.tireName, p2p: d.p2p, fastRepairs: d.fastRepairs,
       gap: d.gap === undefined ? null : d.gap, gapLaps: d.gapLaps || 0, gapMe: d.gapMe === undefined ? null : d.gapMe, lapsMe: d.lapsMe || 0, irDelta: d.irDelta === undefined ? null : d.irDelta,
     };

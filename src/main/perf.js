@@ -51,6 +51,7 @@ function setupPerformance(app) {
   const all = () => { try { for (const m of app.getAppMetrics()) boost(m.pid); } catch (e) { /* */ } };
   setTimeout(all, 1500);
   setInterval(all, 5000);
+  app.on('web-contents-created', (e, wc) => wc.once('did-finish-load', all)); // janela nova já nasce sem economia de energia
 }
 
 // só segura o Windows acordado com o iRacing aberto (guardado na bandeja, o PC pode dormir normalmente)

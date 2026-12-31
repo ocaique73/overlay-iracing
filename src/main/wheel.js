@@ -48,6 +48,7 @@ class Wheel {
       if (ids.join() !== this.ids.join()) { this.ids = ids; this.names = ids.map((id) => this.caps(id)); if (this.onChange) this.onChange(); }
     }
     for (const id of this.ids) {
+      if (!this.reader && this.names.some((d) => d.id === id && !d.buttons)) continue; // aparelho sem botão: não perde tempo lendo
       const r = this.read(id);
       if (!r) continue;
       const p = this.prev[id] || { b: r.b, pov: r.pov };

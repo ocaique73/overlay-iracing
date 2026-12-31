@@ -314,7 +314,12 @@ function setPadBtnAll(v) {
 }
 // diagnóstico do volante: mostra no painel e salva em logs\volante.txt (pra dar pra ver o que o Windows enxerga)
 const padDiag = { gp: '', events: [], last: '' };
+// no máximo 1x por segundo: antes gravava o arquivo a cada troca de marcha
+let padPushT = null; let padOpenAt = null;
 function padInfoPush() {
+  if (!padPushT) padPushT = setTimeout(() => { padPushT = null; padInfoPushNow(); }, padLearnUntil ? 50 : 1000);
+}
+function padInfoPushNow() {
   const st = wheel.status();
   const devs = st.devices.map((d) => `${d.name || '?'} (${d.buttons} botões)`);
   if (!devs.length && padDiag.gp) devs.push(padDiag.gp.replace(/^\d+:/, ''));
@@ -328,12 +333,16 @@ function padInfoPush() {
       `botão configurado: ${((config.overlay('pitmenu') || {}).options || {}).padBtn || 'auto'}`,
       'últimos eventos:', ...padDiag.events.slice(-30)].join('\r\n');
     fs.mkdirSync(logsDir(), { recursive: true });
-    fs.writeFileSync(path.join(logsDir(), 'volante.txt'), txt);
+    fs.writeFile(path.join(logsDir(), 'volante.txt'), txt, () => {}); // sem travar o app
   } catch (e) { /* */ }
 }
 const padSeen = {};
 function onPadEvent(ev) {
   const now = Date.now();
+  if (ev.type === 'drawn') { // o menu acabou de aparecer na tela: anota quanto demorou desde o aperto
+    if (padOpenAt) { padDiag.events.push(`   menu apareceu em ${now - padOpenAt.press} ms (leitura ${padOpenAt.wait}, envio ${padOpenAt.ipc}, desenho ${now - padOpenAt.at})`); padOpenAt = null; padInfoPush(); }
+    return;
+  }
   if (ev.type === 'devices') { padDiag.gp = ev.list || ''; padInfoPush(); return; }
   if (ev.type === 'info') { padDiag.events.push(`${new Date(now).toLocaleTimeString()} ${ev.src || ''} ${String(ev.text || '').slice(0, 120)}`); if (padDiag.events.length > 60) padDiag.events.shift(); padInfoPush(); return; }
   // o mesmo aperto pode chegar pelos dois caminhos (Windows e Chromium): conta só uma vez
@@ -361,7 +370,11 @@ function handlePad(ev) {
   const pb = opts.padBtn || 'auto';
   if (ev.type === 'button') {
     const want = pb === 'auto' ? G29_PS_BUTTON : Number(pb);
-    if (pb !== 'off' && ev.n === want && pmActive) { pitMenu.toggle(now); pitMenuPush(); }
+    if (pb !== 'off' && ev.n === want && pmActive) {
+      const sent = ev.sent || now; const wait = Math.min(5000, Math.max(0, ev.wait || 0));
+      if (pitMenu.toggle(now) && pitMenu.open) padOpenAt = { at: now, press: sent - wait, wait, ipc: now - sent };
+      pitMenuPush();
+    } else if (pb !== 'off' && ev.n === want) padDiag.events.push('   apertou, mas o menu só abre com você no carro');
     return;
   }
   if (!pitMenu.open) return;

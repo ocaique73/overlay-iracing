@@ -880,7 +880,11 @@
   const SAMPLE_PM = { open: true, sel: 0, rows: ['tires', 'fr', 'repair', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 24, fuelNeed: 31, tires: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
   const pitmenu = {
     render(el, s, ctx) {
-      const pm = s.pitMenu && s.pitMenu.open ? s.pitMenu : (ctx.edit ? SAMPLE_PM : null);
+      // fechado, o menu continua desenhado e invisível: abrir é só acender, sem ter que montar a janela na hora
+      const pv = s.pitMenu; const live = pv && pv.rows && pv.rows.length;
+      const notice = pv && !pv.open && pv.notice;
+      const pm = live && !notice && (pv.open || !ctx.edit) ? pv : (ctx.edit ? SAMPLE_PM : null);
+      const off = pm === pv && !pv.open;
       if (!pm) {
         const n = s.pitMenu && s.pitMenu.notice;
         el.innerHTML = n ? `<div class="pm pm-notice">${esc((ctx.t.pm || {})[n] || n)}</div>` : '';
@@ -928,7 +932,7 @@
       };
       const pb = ctx.opts.padBtn || 'auto';
       const key = pb === 'off' ? (ctx.opts.hotkey || 'Ctrl+Shift+P') : (pb === 'auto' ? (t.psBtn || 'botão PS') : `${t.btn || 'botão'} ${pb}`);
-      el.innerHTML = `<div class="pm">
+      el.innerHTML = `<div class="pm${off ? ' pm-off' : ''}">
         <div class="pm-h"><b>${esc(t.title || 'BOX')}</b><span>${esc(t.hint || '')} · ${esc(key)} ${esc(t.close || '')}</span></div>
         ${pm.rows.map(row).join('')}
       </div>`;
