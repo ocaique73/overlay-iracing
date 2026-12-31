@@ -529,14 +529,16 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
 
 // punição: PASSAR ou PARAR, deduzido pela causa; sem certeza não chuta
 {
-  const go = (steps) => { const b = new StateBuilder(); const ses = session('Race'); ses.WeekendInfo.WeekendOptions = Object.assign({}, ses.WeekendInfo.WeekendOptions, { IncidentLimit: 25, IncidentWarningInitialLimit: 17, IncidentWarningSubsequentLimit: 17 });
+  const go = (steps) => { const b = new StateBuilder(); const ses = session('Race'); ses.WeekendInfo.TrackPitSpeedLimit = '60.00 kph'; ses.WeekendInfo.WeekendOptions = Object.assign({}, ses.WeekendInfo.WeekendOptions, { IncidentLimit: 25, IncidentWarningInitialLimit: 17, IncidentWarningSubsequentLimit: 17 });
     return steps.map(([k, flag, pit, stall, inc, speed], i) => { const st = b.build(tel({ SessionTime: 5000 + k, SessionFlags: flag, OnPitRoad: pit, PlayerCarInPitStall: stall, PlayerCarMyIncidentCount: inc, Speed: speed === undefined ? 30 : speed }), ses, { nowMs: i * 1000 }); return st.flags.penalty === 'black' ? `${st.flags.stage}/${st.flags.need}` : '-'; }).join(' '); };
   const B = 0x10000; const F = 0x80000;
   let r = go([[0, 4, false, false, 16], [1, B, false, false, 16], [1.2, B, false, false, 18], [60, B, true, false, 18], [90, 4, false, false, 18]]);
   check('punição por incidentes (16→18, limite 17): só passar', r === 'go/null go/pass pitRoad/pass -'.replace(/^/, '- '), r);
+  r = go([[0, 4, true, false, 3, 10], [1, 4, true, false, 3, 81 / 3.6], [3, 4, false, false, 3], [4, B, false, false, 3], [60, B, true, false, 3, 10], [90, B, true, true, 3, 0]]);
+  check('punição por passar muito do limite no pit (81 em 60): parar', /go\/stop pitRoad\/stop inStall\/stop$/.test(r), r);
   r = go([[0, F, false, false, 3], [0.5, B | F, false, false, 3], [60, B, true, false, 3], [70, B, true, true, 3, 0]]);
   check('punição por cortar a pista (preta enrolada antes): parar', r === '- go/stop pitRoad/stop inStall/stop', r);
-  r = go([[0, 4, true, false, 3], [1, B, true, false, 3], [5, B, false, false, 3], [9, B, false, false, 3], [60, B, true, false, 3], [90, B, false, false, 3], [95, B, false, false, 3]]);
+  r = go([[0, 4, true, false, 3, 65 / 3.6], [1, B, true, false, 3, 65 / 3.6], [5, B, false, false, 3], [9, B, false, false, 3], [60, B, true, false, 3], [90, B, false, false, 3], [95, B, false, false, 3]]);
   check('punição sem tipo certo: não chuta; passou reto e continuou → era parar', /pitRoad\/null/.test(r) && /notServed\/stop$/.test(r), r);
 }
 

@@ -727,7 +727,10 @@
       pen.prevState = sState;
       const pitLim = parsePitLimit(weekend.TrackPitSpeedLimit);
       const spdKmh = num(t.Speed, 0) * 3.6;
-      if ((t.OnPitRoad || (player && player.onPit)) && pitLim > 0 && spdKmh > pitLim + 1.5) pen.pitOverAt = sessionTime;
+      if ((t.OnPitRoad || (player && player.onPit)) && pitLim > 0 && spdKmh > pitLim + 1.5) {
+        if (sessionTime - pen.pitOverAt > 10 || sessionTime < pen.pitOverAt) pen.pitOverMax = 0; // outra passagem pelo pit
+        pen.pitOverAt = sessionTime; pen.pitOverMax = Math.max(pen.pitOverMax || 0, spdKmh - pitLim);
+      }
       if (num(t.PlayerTrackSurface, 3) === 0) pen.offTrackAt = sessionTime;
       if (penalty && penalty !== pen.last && penalty !== 'repair') {
         const incNow = num(t.PlayerCarMyIncidentCount, num(t.PlayerCarDriverIncidentCount, 0));
@@ -744,7 +747,8 @@
       // PASSAR ou PARAR? O SDK só diz "bandeira preta", não o tipo. Dá pra deduzir pela causa (Sporting Code):
       //  - passou do limite de avisos de incidentes da sessão (ex.: 17x) → drive-through: passar SEM parar (3.5.5)
       //  - cortou a pista e não devolveu o tempo (bandeira preta enrolada logo antes) → stop-and-hold: PARAR (8.1.1.5)
-      //  - velocidade no pit e largada queimada podem ser os dois tipos: não chuta (need = null)
+      //  - velocidade no pit bem acima do limite → PARAR. Visto num log real: 81 km/h com limite de 60 = 41 s parado na vaga.
+      //  - um pouco acima do limite e largada queimada podem ser os dois tipos: não chuta (need = null)
       {
         const inc = num(t.PlayerCarMyIncidentCount, num(t.PlayerCarDriverIncidentCount, 0));
         const wo = weekend.WeekendOptions || {};
@@ -759,6 +763,7 @@
           if (sessionTime - pen.blackAt < 3) { // o contador de incidentes às vezes chega um pouco depois da bandeira
             if (Math.abs(pen.blackAt - (pen.incStepAt === undefined ? -1e9 : pen.incStepAt)) < 3) { pen.need = 'pass'; pen.reason = 'incidentLimit'; }
             else if (pen.need === null && pen.blackAt - (pen.furledAt === undefined ? -1e9 : pen.furledAt) < 1.5) { pen.need = 'stop'; pen.reason = 'cutting'; }
+            else if (pen.need === null && pen.reason === 'pitSpeeding' && (pen.pitOverMax || 0) >= 15) pen.need = 'stop';
           }
           if (t.PlayerCarInPitStall && num(t.Speed, 0) < 0.5) pen.stopped = true;
         } else { pen.need = null; pen.blackAt = undefined; }
