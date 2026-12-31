@@ -361,7 +361,9 @@
         if (!inW) { delete pf.prev[d.idx]; delete pf.prevPct[d.idx]; d.prog = null; continue; }
         const raw = d.lap + d.pct;
         let off = pf.off[d.idx] || 0;
-        if (anchor) {
+        if (anchor && (d.onPit || d.surface === 1 || d.surface === 2)) {
+          off = 0; // largando do box: a volta 0 do iRacing está certa (antes ganhava uma volta de graça e ia parar em P1)
+        } else if (anchor) {
           let rel = d.pct - anchor.pct; if (rel > 0.5) rel -= 1; if (rel < -0.5) rel += 1;
           off = Math.round((anchor.lap + anchor.pct + rel) - raw);
         } else if (pf.prev[d.idx] !== undefined) {
@@ -1206,7 +1208,8 @@
         radar, spot,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
-        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, need: this.pen.need || null, stopped: !!this.pen.stopped, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
+        // o iRacing acende a quadriculada ANTES de você cruzar: até lá é 'cruze a linha', não 'acabou'
+        flags: { list: flagList, primary, toLine: primary === 'checkered' && isRace && !!t.IsOnTrack && num(t.SessionState, 0) < 6 && !!player && player.inWorld && !player.finished, penalty, reason: this.pen.reason, stage: this.pen.stage, need: this.pen.need || null, stopped: !!this.pen.stopped, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         timetrial: this.tt ? { active: true, mode: this.tt.mode,
           bestLap: this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1),

@@ -13,7 +13,7 @@
         green: ['PISTA LIVRE', 'Bandeira verde'], yellow: ['ACIDENTE À FRENTE', 'Bandeira amarela'],
         yellowWaving: ['PERIGO, REDUZA', 'Amarela agitada'], caution: ['NEUTRALIZAÇÃO', 'Safety car na pista'],
         cautionWaving: ['NEUTRALIZAÇÃO', 'Safety car acionado agora'], blue: ['DEIXE PASSAR', 'Bandeira azul'],
-        white: ['ÚLTIMA VOLTA', 'Bandeira branca'], checkered: ['FIM DA SESSÃO', 'Bandeira quadriculada'],
+        white: ['ÚLTIMA VOLTA', 'Bandeira branca'], checkered: ['FIM DA SESSÃO', 'Bandeira quadriculada'], toLine: ['CRUZE A LINHA!', 'A corrida ainda não acabou pra você'],
         red: ['SESSÃO PARADA', 'Bandeira vermelha'], debris: ['DETRITOS NA PISTA', 'Bandeira de detritos'],
       },
       penalty: {
@@ -48,7 +48,7 @@
         green: ['RESUME RACING', 'Green flag'], yellow: ['ACCIDENT AHEAD', 'Yellow flag'],
         yellowWaving: ['DANGER, SLOW DOWN', 'Waving yellow'], caution: ['FULL COURSE CAUTION', 'Safety car on track'],
         cautionWaving: ['FULL COURSE CAUTION', 'Safety car just called'], blue: ['LET FASTER CAR BY', 'Blue flag'],
-        white: ['ONE MORE LAP', 'White flag'], checkered: ['SESSION IS OVER', 'Checkered flag'],
+        white: ['ONE MORE LAP', 'White flag'], checkered: ['SESSION IS OVER', 'Checkered flag'], toLine: ['CROSS THE LINE!', 'Your race is not over yet'],
         red: ['SESSION STOPPED', 'Red flag'], debris: ['DEBRIS ON TRACK', 'Debris flag'],
       },
       penalty: {
@@ -83,7 +83,7 @@
         green: ['PISTA LIBRE', 'Bandera verde'], yellow: ['ACCIDENTE ADELANTE', 'Bandera amarilla'],
         yellowWaving: ['PELIGRO, REDUCE', 'Amarilla agitada'], caution: ['NEUTRALIZACIÓN', 'Safety car en pista'],
         cautionWaving: ['NEUTRALIZACIÓN', 'Safety car recién activado'], blue: ['DEJA PASAR', 'Bandera azul'],
-        white: ['ÚLTIMA VUELTA', 'Bandera blanca'], checkered: ['FIN DE LA SESIÓN', 'Bandera a cuadros'],
+        white: ['ÚLTIMA VUELTA', 'Bandera blanca'], checkered: ['FIN DE LA SESIÓN', 'Bandera a cuadros'], toLine: ['¡CRUZA LA META!', 'Tu carrera todavía no terminó'],
         red: ['SESIÓN DETENIDA', 'Bandera roja'], debris: ['RESTOS EN PISTA', 'Bandera de restos'],
       },
       penalty: {

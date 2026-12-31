@@ -331,16 +331,20 @@ function padInfoPushNow() {
       `volantes pelo winmm: ${st.devices.map((d) => `#${d.id} ${d.name} (${d.buttons} botões)`).join(' | ') || 'nenhum'}`,
       `volantes pelo Chromium: ${padDiag.gp || 'nenhum'}`,
       `botão configurado: ${((config.overlay('pitmenu') || {}).options || {}).padBtn || 'auto'}`,
+      'menu de box:', ...(padMenu.length ? padMenu : ['nenhuma vez ainda']),
       'últimos eventos:', ...padDiag.events.slice(-30)].join('\r\n');
     fs.mkdirSync(logsDir(), { recursive: true });
     fs.writeFile(path.join(logsDir(), 'volante.txt'), txt, () => {}); // sem travar o app
   } catch (e) { /* */ }
 }
+// aberturas do menu ficam numa lista só delas (as trocas de marcha empurravam pra fora)
+const padMenu = [];
+function padMenuNote(txt) { padMenu.push(`${new Date().toLocaleTimeString()} ${txt}`); if (padMenu.length > 20) padMenu.shift(); padInfoPush(); }
 const padSeen = {};
 function onPadEvent(ev) {
   const now = Date.now();
   if (ev.type === 'drawn') { // o menu acabou de aparecer na tela: anota quanto demorou desde o aperto
-    if (padOpenAt) { padDiag.events.push(`   menu apareceu em ${now - padOpenAt.press} ms (leitura ${padOpenAt.wait}, envio ${padOpenAt.ipc}, desenho ${now - padOpenAt.at})`); padOpenAt = null; padInfoPush(); }
+    if (padOpenAt) { padMenuNote(`menu apareceu em ${now - padOpenAt.press} ms (leitura ${padOpenAt.wait}, envio ${padOpenAt.ipc}, desenho ${now - padOpenAt.at})`); padOpenAt = null; padInfoPush(); }
     return;
   }
   if (ev.type === 'devices') { padDiag.gp = ev.list || ''; padInfoPush(); return; }
@@ -374,7 +378,7 @@ function handlePad(ev) {
       const sent = ev.sent || now; const wait = Math.min(5000, Math.max(0, ev.wait || 0));
       if (pitMenu.toggle(now) && pitMenu.open) padOpenAt = { at: now, press: sent - wait, wait, ipc: now - sent };
       pitMenuPush();
-    } else if (pb !== 'off' && ev.n === want) padDiag.events.push('   apertou, mas o menu só abre com você no carro');
+    } else if (pb !== 'off' && ev.n === want) padMenuNote('apertou, mas o menu só abre com você no carro');
     return;
   }
   if (!pitMenu.open) return;

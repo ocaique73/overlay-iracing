@@ -563,6 +563,20 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('quem abandonou de verdade aparece "fora"', L2.find((d) => d.idx === 5).out === true);
 }
 
+// largada: quem sai do box não pode ganhar uma volta de graça (aparecia em P1 a corrida toda)
+{
+  const b = new StateBuilder(); let st;
+  for (let k = 0; k < 4 * 120; k++) {
+    const time = k / 4; const go = Math.max(0, time - 10); // verde aos 10 s
+    const pct = [0.999, 0.997, 0.995, 0.993, 0.991].map((p) => (p + go / 100) % 1); const laps = [0.999, 0.997, 0.995, 0.993, 0.991].map((p) => Math.floor(p + go / 100));
+    const out = time > 25; // o do box sai 15 s depois
+    pct.push(out ? 0.005 + (time - 25) / 100 : 0.004); laps.push(out ? 1 : 0);
+    const gone = time > 20 && time < 30; if (gone) { pct[5] = -1; laps[5] = -1; } // some dos dados bem nessa hora (aconteceu na corrida de verdade)
+    st = b.build(tel({ SessionTime: 100 + time, SessionState: time < 10 ? 3 : 4, CarIdxLapDistPct: pct, CarIdxLap: laps, CarIdxLapCompleted: laps.map((x) => x - 1), CarIdxTrackSurface: [3, 3, 3, 3, 3, gone ? -1 : out ? 3 : 1], CarIdxOnPitRoad: [false, false, false, false, false, !out && !gone] }), session('Race'), { nowMs: k * 250 });
+  }
+  check('largou do box: fica em último, sem volta de graça', order(st) === '0,1,2,3,4,5', order(st));
+}
+
 // menu fechado: as linhas continuam vindo, pro overlay deixar pronto e abrir na hora
 {
   const { PitMenu } = require('../src/main/pitmenu');
