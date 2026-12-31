@@ -123,6 +123,8 @@
   add('Punição tipo desconhecido: no pit lane', 'flags', 270, 150, fl('black', 'pitRoad', {}, { need: null, reason: 'pitSpeeding' }));
   add('Punição parado na vaga', 'flags', 270, 150, fl('black', 'inStall', {}, { need: 'stop', reason: null }));
   add('Punição passou reto e era parar', 'flags', 270, 150, fl('black', 'notServed', {}, { need: 'stop', reason: null }));
+  add('Punição saiu antes da hora', 'flags', 270, 150, fl('black', 'notServed', {}, { need: 'stop', stopped: true }));
+  add('Punição parou e era só passar', 'flags', 270, 150, fl('black', 'inStall', {}, { need: 'pass' }));
   add('Conserto: obrigatório', 'flags', 420, 110, fl('repair', 'inStall', { inStall: true, repairLeft: 112, optRepairLeft: 149 }));
   add('Conserto: falta o completo (sem bandeira)', 'flags', 420, 110, fl(null, null, { inStall: true, optRepairLeft: 149 }, { served: true, servedKind: 'repair' }));
   add('Conserto: carro 100%', 'flags', 420, 110, fl(null, null, { inStall: true, repairDone: true }));

@@ -1157,7 +1157,7 @@
         radar, spot,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
-        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, need: this.pen.need || null, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
+        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, need: this.pen.need || null, stopped: !!this.pen.stopped, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         timetrial: this.tt ? { active: true, mode: this.tt.mode,
           bestLap: this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1),

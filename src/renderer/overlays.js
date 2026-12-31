@@ -547,7 +547,7 @@
       } else if (penalty === 'black' && t.pen2) {
         // cartão padrão das bandeiras; embaixo, uma faixinha com o que fazer: setas azuis = só passar, placa de stop = parar
         const p2 = t.pen2; const k = need || 'any';
-        const line = st === 'inStall' ? (k === 'pass' ? p2.leave : p2.stay) : st === 'notServed' ? p2.again : st === 'pitRoad' && k === 'stop' ? p2.wait : p2.enter;
+        const line = st === 'inStall' ? (k === 'pass' ? p2.leave : p2.stay) : st === 'notServed' ? (k === 'stop' ? (f.stopped ? p2.early : p2.hadStop) : p2.again) : st === 'pitRoad' && k === 'stop' ? p2.wait : p2.enter;
         const arrows = '<span class="pa"><i></i><i></i><i></i></span>';
         const act = k === 'pass' ? { html: `<div class="pact pass">${arrows}<b>${esc(p2.pass)}</b>${arrows}</div>` }
           : k === 'stop' ? { html: `<div class="pact stop">${STOP_ICON}<b>${esc(p2.stop)}</b></div>` }
