@@ -406,6 +406,7 @@
     black: ['#ffffff', '#000000'], repair: ['#ff7a00', '#ff7a00'], furled: ['#ffffff', 'linear-gradient(135deg,#000 50%,#fff 50%)'],
     disqualify: ['#ff3b30', '#000000'],
   };
+  const STOP_ICON = '<svg viewBox="0 0 32 32"><path d="M10 1.5h12l8.5 8.5v12L22 30.5H10L1.5 22V10z" fill="#e10600" stroke="#fff" stroke-width="2"/><text x="16" y="19.6" text-anchor="middle" font-size="9.6" font-weight="900" font-family="Arial,sans-serif" fill="#fff">STOP</text></svg>';
   const FLAG_ICON = '<svg viewBox="0 0 24 16"><path d="M2 14 L11 3 M22 14 L13 3" stroke="currentColor" stroke-width="1.6"/><path d="M11 3 l-6 -1 l-2 5 l6 1z M13 3 l6 -1 l2 5 l-6 1z" fill="currentColor"/></svg>';
   let greenSince = 0; let lastPrimary = null;
 
@@ -479,7 +480,7 @@
   function flagCard(kind, texts, reason, noIcon) {
     const [title, sub] = texts;
     const icon = noIcon ? '' : FLAG_ICON; // no visual "bandeira ao lado" o desenho já está fora
-    const why = reason ? `<div class="reason">${esc(reason)}</div>` : '';
+    const why = reason && reason.html ? reason.html : reason ? `<div class="reason">${esc(reason)}</div>` : '';
     const [tc, bg] = FLAG_COLORS[kind] || ['#fff', '#444'];
     // detritos e quadriculada: a faixa de baixo é só a bandeira (o título já diz o que é)
     if (kind === 'debris' || kind === 'checkered') {
@@ -543,12 +544,14 @@
       if ((penalty === 'repair' || (penalty === 'black' && need !== 'pass')) && stall.badPark && t.badPark) {
         parts.push(card('black', [t.badPark[0] + ' · ' + (t.badPark[stall.badPark - 98] || ''), t.badPark[1]], null, true));
       } else if (penalty === 'black' && t.pen2) {
-        // literalmente o que fazer. No pit lane fica grande e piscando.
-        const k = need || 'any';
-        const tx = t.pen2[st][k];
-        const hot = st === 'pitRoad' || st === 'inStall';
-        const why = reason && t.reason[reason] && !hot ? `<div class="pw">${esc(`${t.reasonLbl} ${t.reason[reason]}`)}</div>` : '';
-        parts.push(`<div class="pen2 ${k}${hot ? ' hot' : ''}"><div class="pt">${esc(tx[0])}</div><div class="ps">${esc(tx[1])}</div>${why}</div>`);
+        // cartão padrão das bandeiras; embaixo, uma faixinha com o que fazer: setas azuis = só passar, placa de stop = parar
+        const p2 = t.pen2; const k = need || 'any';
+        const line = st === 'inStall' ? (k === 'pass' ? p2.leave : p2.stay) : st === 'notServed' ? p2.again : st === 'pitRoad' && k === 'stop' ? p2.wait : p2.enter;
+        const arrows = '<span class="pa"><i></i><i></i><i></i></span>';
+        const act = k === 'pass' ? { html: `<div class="pact pass">${arrows}<b>${esc(p2.pass)}</b>${arrows}</div>` }
+          : k === 'stop' ? { html: `<div class="pact stop">${STOP_ICON}<b>${esc(p2.stop)}</b></div>` }
+          : st === 'pitRoad' ? p2.unknown : (reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null);
+        parts.push(card('black', [penTx[0], line], act, true));
       } else if (penalty !== 'black' && stall.inStall && t.fix && (stall.repairLeft > 0.5 || stall.optRepairLeft > 0.5)) {
         // consertando no box: primeiro o obrigatório, depois o resto. Sair no meio do resto = carro ainda torto.
         const opt = !(stall.repairLeft > 0.5);
