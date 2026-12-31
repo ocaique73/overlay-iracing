@@ -407,6 +407,7 @@
     disqualify: ['#ff3b30', '#000000'],
   };
   const STOP_ICON = '<svg viewBox="0 0 32 32"><path d="M10 1.5h12l8.5 8.5v12L22 30.5H10L1.5 22V10z" fill="#e10600" stroke="#fff" stroke-width="2"/><text x="16" y="19.6" text-anchor="middle" font-size="9.6" font-weight="900" font-family="Arial,sans-serif" fill="#fff">STOP</text></svg>';
+  const ALERT_ICON = '<svg viewBox="0 0 32 32"><path d="M16 4.5 L29 27 H3 Z" fill="#ffd200" stroke="#ffd200" stroke-width="3" stroke-linejoin="round"/><rect x="14.4" y="11.5" width="3.2" height="8.6" rx="1.6" fill="#111"/><circle cx="16" cy="23.6" r="1.9" fill="#111"/></svg>';
   const FLAG_ICON = '<svg viewBox="0 0 24 16"><path d="M2 14 L11 3 M22 14 L13 3" stroke="currentColor" stroke-width="1.6"/><path d="M11 3 l-6 -1 l-2 5 l6 1z M13 3 l6 -1 l2 5 l-6 1z" fill="currentColor"/></svg>';
   let greenSince = 0; let lastPrimary = null;
 
@@ -550,7 +551,7 @@
         const arrows = '<span class="pa"><i></i><i></i><i></i></span>';
         const act = k === 'pass' ? { html: `<div class="pact pass">${arrows}<b>${esc(p2.pass)}</b>${arrows}</div>` }
           : k === 'stop' ? { html: `<div class="pact stop">${STOP_ICON}<b>${esc(p2.stop)}</b></div>` }
-          : st === 'pitRoad' ? p2.unknown : (reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null);
+          : st === 'pitRoad' ? { html: `<div class="pact warn">${ALERT_ICON}<span>${esc(p2.unknown)}</span></div>` } : (reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null);
         parts.push(card('black', [penTx[0], line], act, true));
       } else if (penalty !== 'black' && stall.inStall && t.fix && (stall.repairLeft > 0.5 || stall.optRepairLeft > 0.5)) {
         // consertando no box: primeiro o obrigatório, depois o resto. Sair no meio do resto = carro ainda torto.

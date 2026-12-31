@@ -343,3 +343,5 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .pact .pa i { width: 8px; height: 8px; border: solid #4c9dff; border-width: 3px 3px 0 0; transform: rotate(45deg); opacity: .2; animation: pago .9s linear infinite; }
 .pact .pa i:nth-child(2) { animation-delay: .15s; } .pact .pa i:nth-child(3) { animation-delay: .3s; }
 @keyframes pago { 0%, 60%, 100% { opacity: .2; } 20% { opacity: 1; } }
+.pact.warn { height: auto; min-height: 36px; padding: 6px 12px; justify-content: flex-start; white-space: normal; font-size: 12.5px; line-height: 1.25; letter-spacing: 0; color: #ffd200; }
+.pact.warn svg { width: 30px; height: 30px; }
