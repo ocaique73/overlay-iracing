@@ -570,6 +570,12 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('menu de box fechado já vem montado', v.open === false && v.rows.length > 3, JSON.stringify(v.rows));
 }
 
+{
+  const { decodeText } = require('../src/main/irsdk');
+  const z = Buffer.from([0, 65]);
+  check('nome com acento (UTF-8 e formato antigo)', decodeText(Buffer.concat([Buffer.from('José', 'utf8'), z])) === 'José' && decodeText(Buffer.concat([Buffer.from('José', 'latin1'), z])) === 'José');
+}
+
 // volante: botão aperta só uma vez, direcional manda o lado certo
 {
   const { Wheel } = require('../src/main/wheel');

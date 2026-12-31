@@ -130,7 +130,7 @@ class IRacingReader {
 
     let sessionChanged = false;
     if (sessionInfoUpdate !== this.lastSessionUpdate) {
-      const raw = this.read(sessionInfoOffset, sessionInfoLen).toString('latin1').replace(/\0.*$/s, '');
+      const raw = decodeText(this.read(sessionInfoOffset, sessionInfoLen));
       this.session = parseSessionYaml(raw);
       this.lastSessionUpdate = sessionInfoUpdate;
       sessionChanged = true;
@@ -195,3 +195,11 @@ function foregroundTitle() {
 }
 
 module.exports = { IRacingReader, parseSessionYaml, sanitizeYaml, foregroundTitle };
+
+// Nomes com acento: o iRacing pode mandar em UTF-8 ou no formato antigo (latin1). Se for UTF-8 válido usa ele,
+// senão o antigo (antes 'José' aparecia 'JosÃ©').
+function decodeText(buf) {
+  const end = buf.indexOf(0); const b = end >= 0 ? buf.subarray(0, end) : buf;
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return b.toString('latin1'); }
+}
+module.exports.decodeText = decodeText;
