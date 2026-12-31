@@ -529,7 +529,11 @@
       const parts = [];
       const side = ctx.opts.flagStyle === 'side';
       const card = (k, tx, why, pen) => (side ? flagCardSide(k, tx, why, ctx.opts.flagSide, pen) : flagCard(k, tx, why));
-      if (primary && t.flag[primary]) parts.push(card(primary, primary === 'checkered' && f.toLine && t.flag.toLine ? t.flag.toLine : t.flag[primary]));
+      if (primary && t.flag[primary]) {
+        // antes de cruzar: só o texto, sem a quadriculada (com ela parecia que a corrida já tinha acabado)
+        if (primary === 'checkered' && f.toLine && t.flag.toLine) parts.push(`<div class="flag"><div class="title only">${esc(t.flag.toLine[0])}</div></div>`);
+        else parts.push(card(primary, t.flag[primary]));
+      }
       if (penalty === 'repair') reason = null; // carro danificado não precisa de motivo
       let penTx = penalty && t.penalty[penalty];
       // bandeira preta: o texto da faixa diz o que fazer agora (indo pro box / no pit lane / parado / saiu sem cumprir)

@@ -349,3 +349,5 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 @keyframes stopblink { 50% { opacity: .15; } }
 /* menu de box fechado: pronto, mas invisível */
 .pm-off { opacity: .004; }
+/* cartão só com o texto (cruze a linha) */
+.flag .title.only { padding: 12px; color: #fff; text-align: center; }

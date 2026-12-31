@@ -117,6 +117,7 @@
   const svc = (x) => Object.assign({}, pmState, { pit: Object.assign({}, pmState.pit, { service: Object.assign({}, pmState.pit.service, x) }) });
   add('Menu de box: corrida sem reparo rápido, consertando', 'pitmenu', 300, 316, svc({ frAvail: 0, frLimit: 0, inStall: true, repairLeft: 0, optRepairLeft: 149 }), {});
   add('Quadriculada antes de cruzar a linha', 'flags', 270, 150, Object.assign({}, race, { flags: { list: ['checkered'], primary: 'checkered', toLine: true, penalty: null, stall: {} } }));
+  add('Quadriculada antes de cruzar (bandeira ao lado)', 'flags', 270, 150, Object.assign({}, race, { flags: { list: ['checkered'], primary: 'checkered', toLine: true, penalty: null, stall: {} } }), { flagStyle: 'side' });
   add('Quadriculada depois de cruzar', 'flags', 270, 150, Object.assign({}, race, { flags: { list: ['checkered'], primary: 'checkered', toLine: false, penalty: null, stall: {} } }));
   add('Punição limite de incidentes: na pista', 'flags', 270, 150, fl('black', 'go', {}, { need: 'pass', reason: 'incidentLimit' }));
   add('Punição só passar: no pit lane', 'flags', 270, 150, fl('black', 'pitRoad', {}, { need: 'pass', reason: 'incidentLimit' }));
