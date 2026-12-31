@@ -547,10 +547,10 @@
       } else if (penalty === 'black' && t.pen2) {
         // cartão padrão das bandeiras; embaixo, uma faixinha com o que fazer: setas azuis = só passar, placa de stop = parar
         const p2 = t.pen2; const k = need || 'any';
-        const line = st === 'inStall' ? (k === 'pass' ? p2.leave : p2.stay) : st === 'notServed' ? (k === 'stop' ? (f.stopped ? p2.early : p2.hadStop) : p2.again) : st === 'pitRoad' && k === 'stop' ? p2.wait : p2.enter;
+        const line = st === 'inStall' ? (k === 'pass' ? p2.leave : p2.stay) : st === 'notServed' ? p2.again : st === 'pitRoad' && k === 'stop' ? p2.wait : p2.enter;
         const arrows = '<span class="pa"><i></i><i></i><i></i></span>';
         const act = k === 'pass' ? { html: `<div class="pact pass">${arrows}<b>${esc(p2.pass)}</b>${arrows}</div>` }
-          : k === 'stop' ? { html: `<div class="pact stop">${STOP_ICON}<b>${esc(p2.stop)}</b></div>` }
+          : k === 'stop' ? { html: `<div class="pact stop${st === 'notServed' ? ' blink' : ''}">${STOP_ICON}<b>${esc(st === 'notServed' ? (f.stopped ? p2.early : p2.hadStop) : p2.stop)}</b></div>` }
           : st === 'pitRoad' ? { html: `<div class="pact warn">${ALERT_ICON}<span>${esc(p2.unknown)}</span></div>` } : (reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null);
         parts.push(card('black', [penTx[0], line], act, true));
       } else if (penalty !== 'black' && stall.inStall && t.fix && (stall.repairLeft > 0.5 || stall.optRepairLeft > 0.5)) {
