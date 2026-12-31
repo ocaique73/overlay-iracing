@@ -334,3 +334,11 @@ body[data-overlay="fps"] .anchor-grid, body[data-overlay="fps"] .frame-label { d
 .sb-bar.edit { background: rgba(255,255,255,.18); }
 .sb-fill { position: absolute; left: 0; right: 0; margin-top: -4px; border-radius: 3px; opacity: .95; }
 .log .lpit { font-style: normal; margin-left: 5px; padding: 0 3px; border-radius: 2px; font-size: 9px; font-weight: 800; background: #f0b400; color: #111; vertical-align: 1px; }
+
+/* ---- punição: o que fazer, literalmente (azul = passar, vermelho = parar, amarelo = o iRacing não disse) ---- */
+.pen2 { border-radius: var(--radius); padding: 12px 14px; text-align: center; font-weight: 800; line-height: 1.15; border: 3px solid #fff; }
+.pen2 .pt { font-size: 21px; } .pen2 .ps { margin-top: 6px; font-size: 14px; line-height: 1.25; } .pen2 .pw { margin-top: 6px; font-size: 11.5px; opacity: .85; }
+.pen2.pass { background: #0b5fff; color: #fff; } .pen2.stop { background: #d40000; color: #fff; } .pen2.any { background: #ffd200; color: #111; border-color: #111; }
+.pen2.hot .pt { font-size: 28px; } .pen2.hot .ps { font-size: 15px; }
+.pen2.hot { animation: pen2flash .7s steps(1) infinite; }
+@keyframes pen2flash { 50% { border-color: transparent; filter: brightness(1.35); } }

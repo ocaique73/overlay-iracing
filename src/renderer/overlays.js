@@ -173,7 +173,6 @@
   }
 
   const standings = {
-    animated: true,
     rows: (ctx) => Math.max(1, Math.floor((ctx.h - 22) / 25)),
     render(el, s, ctx) {
       // corrida acabou E você saiu do carro (segurou ESC): some e deixa o resultado oficial do iRacing aparecer.
@@ -315,8 +314,9 @@
       const sample = ctx.edit && !((sp.left || []).length || (sp.right || []).length);
       // antecipação extra escolhida no painel (o state.js já antecipa sp.lead segundos)
       const extra = Math.max(0, (Number(o.lead) || 0) / 1000 - (sp.lead || 0));
-      const adj = (ms, vs) => ms.map((m, i) => m + Math.max(-16, Math.min(16, ((vs || [])[i] || 0) * extra))).filter((m) => Math.abs(m) < L);
-      const left = sample ? [1.6] : adj(sp.left || [], sp.leftV); const right = sample ? [-3.2] : adj(sp.right || [], sp.rightV);
+      const L0 = sp.lead || 0; const L1 = L0 + extra;
+      const adj = (ms, vs, as) => ms.map((m, i) => m + Math.max(-16, Math.min(16, ((vs || [])[i] || 0) * extra + 0.5 * ((as || [])[i] || 0) * (L1 * L1 - L0 * L0)))).filter((m) => Math.abs(m) < L);
+      const left = sample ? [1.6] : adj(sp.left || [], sp.leftV, sp.leftA); const right = sample ? [-3.2] : adj(sp.right || [], sp.rightV, sp.rightA);
       // pedaço do seu carro coberto por um carro a m metros (+ = na frente)
       const seg = (m, color) => {
         const top = Math.min(L / 2, m + L / 2); const bot = Math.max(-L / 2, m - L / 2);
@@ -515,7 +515,6 @@
   }
 
   const flags = {
-    animated: true,
     render(el, s, ctx) {
       const t = ctx.t; const f = s.flags || {};
       let primary = f.primary;
@@ -534,15 +533,30 @@
       // bandeira preta: o texto da faixa diz o que fazer agora (indo pro box / no pit lane / parado / saiu sem cumprir)
       const st = f.stage || 'go'; const stall = f.stall || {};
       const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-      if (penalty === 'black' && t.penStage) penTx = [penTx[0], t.penStage[st] || penTx[1]];
       if (penalty === 'repair' && t.repStage) {
         let line = t.repStage[st] || penTx[1];
         if (st === 'inStall') line = stall.repairLeft > 0 ? t.repStage.inStall.replace('{t}', mmss(stall.repairLeft)) : stall.optRepairLeft > 0 ? t.repStage.optional.replace('{t}', mmss(stall.optRepairLeft)) : t.repStage.done;
         penTx = [penTx[0], line];
       }
       // carro parado fora da vaga: o iRacing não conta a parada, então isso vem antes de tudo
-      if ((penalty === 'black' || penalty === 'repair') && stall.badPark && t.badPark) {
+      const need = ctx.edit && s.sample ? 'stop' : (f.need || null);
+      if ((penalty === 'repair' || (penalty === 'black' && need !== 'pass')) && stall.badPark && t.badPark) {
         parts.push(card('black', [t.badPark[0] + ' · ' + (t.badPark[stall.badPark - 98] || ''), t.badPark[1]], null, true));
+      } else if (penalty === 'black' && t.pen2) {
+        // literalmente o que fazer. No pit lane fica grande e piscando.
+        const k = need || 'any';
+        const tx = t.pen2[st][k];
+        const hot = st === 'pitRoad' || st === 'inStall';
+        const why = reason && t.reason[reason] && !hot ? `<div class="pw">${esc(`${t.reasonLbl} ${t.reason[reason]}`)}</div>` : '';
+        parts.push(`<div class="pen2 ${k}${hot ? ' hot' : ''}"><div class="pt">${esc(tx[0])}</div><div class="ps">${esc(tx[1])}</div>${why}</div>`);
+      } else if (penalty !== 'black' && stall.inStall && t.fix && (stall.repairLeft > 0.5 || stall.optRepairLeft > 0.5)) {
+        // consertando no box: primeiro o obrigatório, depois o resto. Sair no meio do resto = carro ainda torto.
+        const opt = !(stall.repairLeft > 0.5);
+        const full = mmss(Math.ceil(stall.repairLeft + stall.optRepairLeft));
+        parts.push(opt ? card('repair', [t.fix.full.replace('{t}', full), t.fix.fullSub], null, true)
+          : card('repair', [t.fix.must.replace('{t}', mmss(Math.ceil(stall.repairLeft))), t.fix.mustSub.replace('{t}', full)], null, true));
+      } else if (penalty !== 'black' && stall.repairDone && t.fix) {
+        parts.push(card('green', [t.fix.done, t.fix.doneSub]));
       } else if (penTx) parts.push(card(penalty, penTx, penalty === 'black' && reason && t.reason[reason] ? `${t.reasonLbl} ${t.reason[reason]}` : null, true));
       else if (f.served && t.served) parts.push(card('green', f.servedKind === 'repair' && t.servedRepair ? t.servedRepair : t.served));
       // aviso de saída de pista / incidente embaixo das bandeiras
@@ -573,72 +587,6 @@
     },
   };
 
-  // ======================= LIMITADOR DO PIT =======================
-  // limitador ligado: azul com a velocidade e o limite; no pit sem limitador: vermelho piscando
-  const pitlimiter = {
-    animated: true,
-    render(el, s, ctx) {
-      const t = ctx.t; const p = s.pit || {};
-      let mode = p.limiter ? 'on' : (p.onPitRoad ? 'off' : null);
-      if (!mode && ctx.edit) mode = 'on';
-      if (!mode) { el.innerHTML = ''; return; }
-      const spd = Math.round(p.speedKmh || 0);
-      const over = p.limitKmh > 0 && spd > p.limitKmh + 0.5;
-      const sp = ctx.opts.speed !== false
-        ? `<span class="spd tnum${over ? ' over' : ''}">${spd}${p.limitKmh ? ` / ${Math.round(p.limitKmh)}` : ''} <small>${t.panel.kmh}</small></span>` : '';
-      el.innerHTML = `<div class="pitlim ${mode}"><span class="lbl">${esc(mode === 'on' ? t.pit.limiter : t.pit.turnOn)}</span>${sp}</div>`;
-    },
-  };
-
-  // ======================= SETORES (estilo LMU) =======================
-  // roxo = melhor setor da classe na sessão, verde = seu melhor, amarelo = mais lento que o seu melhor
-  const SECTOR_SHOW_S = 5;
-  const sectors = {
-    render(el, s, ctx) {
-      const o = ctx.opts; const t = ctx.t; const sec = s.sectors || {};
-      let x = sec.latest && sec.now - sec.latest.at < SECTOR_SHOW_S ? sec.latest : null;
-
-      if (o.secStyle !== 'single') {
-        // completo: melhor volta, volta atual, barra com os setores coloridos e, embaixo,
-        // a diferença pra sua melhor volta que aparece só quando fecha um setor
-        const n = sec.count || 3;
-        let list = sec.list || [];
-        if (ctx.edit && s.sample && !list.some(Boolean)) list = [{ status: 'purple' }, { status: 'green' }];
-        if (!x && ctx.edit) x = { k: 1, split: -0.003 };
-        const segs = Array.from({ length: n }, (_, i) => `<i class="${(list[i] && list[i].status) || ''}"></i>`).join('');
-        const sp = x && x.split !== null && x.split !== undefined
-          ? `<div class="ssplit tnum ${x.split <= 0 ? 'neg' : 'pos'}">${fmtDelta(x.split)}</div>` : '<div class="ssplit"></div>';
-        const best = (s.panel && s.panel.bestLap) || -1;
-        // volta completa: por alguns segundos a linha de baixo mostra o tempo da volta e a diferença pra melhor
-        const ld = sec.lapDone && (!x || sec.lapDone.at >= (x.at || 0)) ? sec.lapDone : null;
-        const lapRow = ld
-          ? `<div class="r"><span>${esc(t.sec.lap)}</span><b class="tnum lapc ${ld.status}">${fmtLap(ld.time)}</b></div>`
-          : `<div class="r"><span>${esc(t.sec.current)}</span><b class="tnum">${fmtLap(sec.currentLap)}</b></div>`;
-        const sp2 = ld ? (ld.diff !== null ? `<div class="ssplit tnum ${ld.diff <= 0 ? 'neg' : 'pos'}">${fmtDelta(ld.diff)}</div>` : '<div class="ssplit"></div>') : sp;
-        el.innerHTML = `<div class="secfull">
-          <div class="r"><span>${esc(t.sec.best)}</span><b class="tnum">${fmtLap(best)}</b></div>
-          ${lapRow}
-          <div class="segs">${segs}</div>${sp2}</div>`;
-        return;
-      }
-
-      // só o setor: mostra o setor que acabou de completar (S1, depois S2...) por alguns segundos e some
-      if (!x && ctx.edit) x = { k: 1, v: 36.981, status: 'green', diff: -0.164 };
-      // fechou a volta: depois do último setor aparece o tempo da volta (com a diferença pra sua melhor)
-      const ld = sec.lapDone && (!x || sec.lapDone.at >= (x.at || 0)) ? sec.lapDone : null;
-      if (ld) {
-        const dd = o.diff !== false && ld.diff !== null ? `<span class="sd tnum">${fmtDelta(ld.diff)}</span>` : '';
-        el.innerHTML = `<div class="sectors"><div class="sbox ${ld.status === 'invalid' ? 'invalid' : ld.status}"><span class="sl">${esc(t.sec.lap)}</span>
-          <span class="sv tnum">${fmtLap(ld.time)}</span>${dd}</div></div>`;
-        return;
-      }
-      if (!x) { el.innerHTML = ''; return; }
-      const d = o.diff !== false && x.diff !== null && x.diff !== undefined ? `<span class="sd tnum">${fmtDelta(x.diff)}</span>` : '';
-      el.innerHTML = `<div class="sectors"><div class="sbox ${x.status || ''}"><span class="sl">S${x.k + 1}</span>
-        <span class="sv tnum">${x.v >= 60 ? fmtLap(x.v) : x.v.toFixed(3)}</span>${d}</div></div>`;
-    },
-  };
-
   // ======================= COMBUSTÍVEL =======================
   const fuel = {
     render(el, s, ctx) {
@@ -655,14 +603,6 @@
         <div><span class="k">${esc(t.fuel.laps)}</span><span class="v tnum">${v(f.lapsLeft)}</span></div>
         <div><span class="k">${esc(t.fuel.toFinish)}</span><span class="v tnum ${finCls}">${fin}</span></div>
       </div>`;
-    },
-  };
-
-  // ======================= PNEUS (separado) =======================
-  const tires = {
-    render(el, s, ctx) {
-      const p = s.panel || {};
-      el.innerHTML = `<div class="tires-solo">${tiresHtml(p.tires, ctx.opts.tireNumbers, profileFor(ctx.opts, p))}</div>`;
     },
   };
 
@@ -933,7 +873,7 @@
 
   // ======================= MENU DE BOX =======================
   // Abre com a tecla escolhida no painel; ↑↓ escolhe a linha, ←→ muda. Some sozinho depois de 12 s parado.
-  const SAMPLE_PM = { open: true, sel: 0, rows: ['tires', 'fr', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 24, fuelNeed: 31, tires: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
+  const SAMPLE_PM = { open: true, sel: 0, rows: ['tires', 'fr', 'repair', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 24, fuelNeed: 31, tires: 0, fr: false, ws: true, tc: 4 }, pending: [], tcKeys: true };
   const pitmenu = {
     render(el, s, ctx) {
       const pm = s.pitMenu && s.pitMenu.open ? s.pitMenu : (ctx.edit ? SAMPLE_PM : null);
@@ -960,14 +900,23 @@
             sub = v === null || v === undefined ? esc(t.noFuelData || '') : v > 0 ? `${f.lapsToGo >= 0 ? f.lapsToGo.toFixed(1) + ' ' + esc(t.laps || 'voltas') + ' · ' : ''}${esc(t.margin || '')}` : esc(t.enough || '');
             break;
           case 'tires': val = v === 'none' || v === undefined ? `<b class="off">${esc(t.none || 'Não trocar')}</b>` : `${esc(cmpName(v))} <small>(${esc(t.all || 'os 4')})</small>`; break;
-          case 'fr': val = yn(v); if (sv.frAvail > 0) sub = `${esc(t.avail || '')} ${sv.frAvail}`; break;
+          case 'fr':
+            if (sv.frAvail === 0) { val = `<b class="off">${esc(t.frNone || 'Não tem')}</b>`; sub = esc(sv.frLimit === 0 ? (t.frNoRace || '') : (t.frUsed || '')); }
+            else { val = yn(v); sub = `${esc(t.frSub || '')}${sv.frAvail > 0 && sv.frAvail < 100 ? ` · ${esc(t.avail || '')} ${sv.frAvail}` : ''}`; }
+            break;
+          case 'repair': {
+            const left = Math.ceil((sv.repairLeft || 0) + (sv.optRepairLeft || 0));
+            val = sv.inStall && left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : esc(t.repAuto || 'Automático');
+            sub = esc(t.repSub || '');
+            break;
+          }
           case 'ws': val = yn(v); break;
           case 'tc': val = typeof v === 'number' ? String(Math.round(v)) : '-'; if (!pm.tcKeys) sub = esc(t.tcKeys || ''); break;
           default: break;
         }
         const i = pm.rows.indexOf(id);
         const pend = (pm.pending || []).includes(id === 'fuelNeed' ? 'fuel' : id);
-        return `<div class="pm-row${i === pm.sel ? ' sel' : ''}${id === 'tc' && !pm.tcKeys ? ' ro' : ''}">
+        return `<div class="pm-row${i === pm.sel ? ' sel' : ''}${(id === 'tc' && !pm.tcKeys) || id === 'repair' || (id === 'fr' && sv.frAvail === 0) ? ' ro' : ''}">
           <span class="pm-l">${esc(t[id] || id)}</span>
           <span class="pm-v"><i>‹</i><span class="${pend ? 'pend' : ''}">${val}</span><i>›</i></span>
           ${sub ? `<span class="pm-s">${sub}</span>` : ''}
@@ -982,5 +931,5 @@
     },
   };
 
-  root.Overlays = { pitmenu, standings, relative, radar, flags, incidents, pitlimiter, sectors, fuel, tires, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
+  root.Overlays = { pitmenu, standings, relative, radar, flags, incidents, fuel, session, delta, panel, laplog, fps, timetrial, TIRE_RANGES };
 }(typeof self !== 'undefined' ? self : this));

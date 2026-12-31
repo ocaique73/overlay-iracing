@@ -24,6 +24,7 @@
   const RADAR_KEEP_BONUS_M = 3; // carro que já estava naquele lado ganha essa vantagem na escolha
   const SPOT_CAR_M = 4.7;     // comprimento de um carro: a partir disso o carro do lado já não encosta no seu
   const SPOT_LEAD_S = 0.08;   // antecipação do desenho (s)
+  const SPOT_ACC_MAX = 15;    // m/s² (freada forte)
   const SPOT_LEAD_MAX_M = 8;  // só trava de segurança. Era 1,2 m e cortava a antecipação justo nas passagens rápidas (erro de 1,3 m; sem o corte, 0,03 m)
   const RADAR_IN_LANE_M = 5;   // carro na mesma faixa não pode estar mais perto que um carro de distância
 
@@ -603,7 +604,7 @@
       // Nos ~10 s depois da largada o iRacing deixa o spotter mudo (CarLeftRight = livre mesmo com carro colado).
       // Sem ele não dá pra saber o lado: não mostra nada (o Caique prefere assim a acender os dois lados).
       const lanes = this.radarLanes || (this.radarLanes = new RadarLanes());
-      const spot = { left: [], right: [], leftV: [], rightV: [], unknown: [], carM: SPOT_CAR_M, lead: SPOT_LEAD_S };
+      const spot = { left: [], right: [], leftV: [], rightV: [], leftA: [], rightA: [], unknown: [], carM: SPOT_CAR_M, lead: SPOT_LEAD_S };
       if (player && player.pct >= 0 && !player.onPit && !ghosts && trackLen > 0) {
         const near = [];
         for (const d of drivers) {
@@ -622,11 +623,20 @@
         const both = [];
         const sv = this.spotVel || (this.spotVel = new Map());
         for (const c of near) {
+          // velocidade E aceleração da passagem: se ele vinha te passando e freou, a antecipação já desconta a
+          // freada (só com a velocidade a barra continuava empurrando o carro pra frente enquanto ele ficava pra trás)
           const pv = sv.get(c.idx);
-          let v = 0;
-          if (pv && sessionTime > pv.t && sessionTime - pv.t < 0.5) v = pv.v * 0.5 + ((c.m - pv.m) / (sessionTime - pv.t)) * 0.5;
-          if (!pv || sessionTime !== pv.t) sv.set(c.idx, { m: c.m, t: sessionTime, v });
-          const lead = Math.max(-SPOT_LEAD_MAX_M, Math.min(SPOT_LEAD_MAX_M, v * SPOT_LEAD_S));
+          let v = 0; let a = 0;
+          if (pv && sessionTime === pv.t) { v = pv.v; a = pv.a; } // mesmo dado de antes: mantém (senão a barra tremia)
+          else if (pv && sessionTime > pv.t && sessionTime - pv.t < 0.5) {
+            const dt = sessionTime - pv.t;
+            const kv = 1 - Math.exp(-dt / 0.06); const ka = 1 - Math.exp(-dt / 0.1);
+            v = pv.v + ((c.m - pv.m) / dt - pv.v) * kv;
+            a = pv.a + ((v - pv.v) / dt - pv.a) * ka;
+          }
+          if (!pv || sessionTime !== pv.t) sv.set(c.idx, { m: c.m, t: sessionTime, v, a });
+          const ac = Math.max(-SPOT_ACC_MAX, Math.min(SPOT_ACC_MAX, a));
+          const lead = Math.max(-SPOT_LEAD_MAX_M, Math.min(SPOT_LEAD_MAX_M, v * SPOT_LEAD_S + 0.5 * ac * SPOT_LEAD_S * SPOT_LEAD_S));
           const m = c.m + lead;
           if (Math.abs(m) >= SPOT_CAR_M) continue; // não encosta mais no seu carro: some na hora
           const sd = sides.get(c.idx);
@@ -634,12 +644,13 @@
           const side = sd ? sd.side : lanes.sideOf(c.idx, sessionTime);
           if (!side) continue; // sem saber o lado não desenha
           (side < 0 ? spot.left : spot.right).push(Math.round(m * 100) / 100);
+          (side < 0 ? spot.leftA : spot.rightA).push(Math.round(ac * 10) / 10);
           (side < 0 ? spot.leftV : spot.rightV).push(Math.round(v * 10) / 10); // velocidade relativa: o painel pode antecipar mais
         }
         if (both.length) {
           both.sort((a, b) => Math.abs(a) - Math.abs(b));
-          spot.left.push(Math.round(both[0] * 100) / 100); spot.leftV.push(0);
-          spot.right.push(Math.round((both.length > 1 ? both[1] : both[0]) * 100) / 100); spot.rightV.push(0);
+          spot.left.push(Math.round(both[0] * 100) / 100); spot.leftV.push(0); spot.leftA.push(0);
+          spot.right.push(Math.round((both.length > 1 ? both[1] : both[0]) * 100) / 100); spot.rightV.push(0); spot.rightA.push(0);
         }
         if (sv.size > 80) sv.clear();
         const closest = near.reduce((b, c) => (b === null || Math.abs(c.m) < b ? Math.abs(c.m) : b), null);
@@ -679,7 +690,7 @@
         radar.left = 0; radar.right = 0;
       }
       if (radar.formation) { radar.left = 0; radar.right = 0; radar.leftM = []; radar.rightM = []; radar.cars = []; radar.ahead = null; radar.behind = null; }
-      if (radar.formation) { spot.left = []; spot.right = []; spot.leftV = []; spot.rightV = []; spot.unknown = []; }
+      if (radar.formation) { spot.left = []; spot.right = []; spot.leftV = []; spot.rightV = []; spot.leftA = []; spot.rightA = []; spot.unknown = []; }
       radar.near = !!(radar.left || radar.right || radar.cars.length);
       radar.qualify = /qual/i.test(sessionType);
 
@@ -730,15 +741,40 @@
         pen.reason = reason;
       }
       if (!penalty) pen.reason = null;
+      // PASSAR ou PARAR? O SDK só diz "bandeira preta", não o tipo. Dá pra deduzir pela causa (Sporting Code):
+      //  - passou do limite de avisos de incidentes da sessão (ex.: 17x) → drive-through: passar SEM parar (3.5.5)
+      //  - cortou a pista e não devolveu o tempo (bandeira preta enrolada logo antes) → stop-and-hold: PARAR (8.1.1.5)
+      //  - velocidade no pit e largada queimada podem ser os dois tipos: não chuta (need = null)
+      {
+        const inc = num(t.PlayerCarMyIncidentCount, num(t.PlayerCarDriverIncidentCount, 0));
+        const wo = weekend.WeekendOptions || {};
+        const w1 = parseInt(wo.IncidentWarningInitialLimit, 10); const w2 = parseInt(wo.IncidentWarningSubsequentLimit, 10);
+        const stepOf = (n) => (!(w1 > 0) || n < w1 ? 0 : 1 + (w2 > 0 ? Math.floor((n - w1) / w2) : 0));
+        if (pen.incPrev !== undefined && inc < pen.incPrev) pen.incStepAt = -1e9;
+        else if (pen.incPrev !== undefined && stepOf(inc) > stepOf(pen.incPrev)) pen.incStepAt = sessionTime;
+        pen.incPrev = inc;
+        if ((sf & FLAG.furled) && !(sf & FLAG.black)) pen.furledAt = sessionTime;
+        if (penalty === 'black') {
+          if (pen.last !== 'black') { pen.blackAt = sessionTime; pen.need = null; pen.stopped = false; }
+          if (sessionTime - pen.blackAt < 3) { // o contador de incidentes às vezes chega um pouco depois da bandeira
+            if (Math.abs(pen.blackAt - (pen.incStepAt === undefined ? -1e9 : pen.incStepAt)) < 3) { pen.need = 'pass'; pen.reason = 'incidentLimit'; }
+            else if (pen.need === null && pen.blackAt - (pen.furledAt === undefined ? -1e9 : pen.furledAt) < 1.5) { pen.need = 'stop'; pen.reason = 'cutting'; }
+          }
+          if (t.PlayerCarInPitStall && num(t.Speed, 0) < 0.5) pen.stopped = true;
+        } else { pen.need = null; pen.blackAt = undefined; }
+      }
       // bandeira preta no iRacing = parar no box (stop-and-go ou parar e esperar). O SDK não diz qual,
       // então o aviso acompanha o que você está fazendo: indo pro box, no pit lane, parado no box,
       // saiu sem cumprir, ou cumprida.
       const onPitNow = !!t.OnPitRoad; const inStall = !!t.PlayerCarInPitStall;
       // a mesma lógica vale pro reparo obrigatório (bola laranja): entrar, parar e esperar o reparo acabar
       if (penalty === 'black' || penalty === 'repair') {
-        if (pen.kind !== penalty) { pen.kind = penalty; pen.wasInPit = false; pen.leftPitAt = null; }
-        if (onPitNow) { pen.wasInPit = true; pen.leftPitAt = null; } else if (pen.wasInPit && pen.leftPitAt === null) pen.leftPitAt = sessionTime;
-        pen.stage = inStall ? 'inStall' : onPitNow ? 'pitRoad' : (pen.wasInPit && sessionTime - pen.leftPitAt > 2 ? 'notServed' : 'go');
+        if (pen.kind !== penalty) { pen.kind = penalty; pen.wasInPit = false; pen.leftPitAt = null; pen.sameVisit = penalty === 'black' && onPitNow; }
+        if (!onPitNow) pen.sameVisit = false; // tomou a punição já dentro do pit (velocidade): essa passagem não conta, tem que voltar
+        if (pen.sameVisit) { /* ainda na mesma passagem */ } else if (onPitNow) { if (!pen.wasInPit || pen.leftPitAt !== null) pen.stopped = false; pen.wasInPit = true; pen.leftPitAt = null; } else if (pen.wasInPit && pen.leftPitAt === null) pen.leftPitAt = sessionTime;
+        pen.stage = pen.sameVisit ? 'go' : inStall ? 'inStall' : onPitNow ? 'pitRoad' : (pen.wasInPit && sessionTime - pen.leftPitAt > 2 ? 'notServed' : 'go');
+        // passou reto pelo box e a bandeira continuou: então era de PARAR
+        if (penalty === 'black' && pen.stage === 'notServed' && !pen.stopped) pen.need = 'stop';
       } else {
         if ((pen.last === 'black' || pen.last === 'repair') && pen.wasInPit) { pen.servedAt = sessionTime; pen.servedKind = pen.last; }
         pen.wasInPit = false; pen.leftPitAt = null; pen.stage = null; pen.kind = null;
@@ -748,8 +784,13 @@
       const stall = {
         badPark: svStatus >= 100 && svStatus <= 104 ? svStatus : 0, // 100 muito à esquerda, 101 direita, 102 frente, 103 atrás, 104 torto
         repairLeft: Math.max(0, num(t.PitRepairLeft, 0)), optRepairLeft: Math.max(0, num(t.PitOptRepairLeft, 0)),
-        serviceOn: svStatus === 1,
+        serviceOn: svStatus === 1, inStall,
       };
+      // reparo com o carro parado, com ou sem bandeira: o overlay mostra quanto falta pro carro ficar 100%
+      const repTotal = stall.repairLeft + stall.optRepairLeft;
+      if (!inStall) { pen.repairing = false; pen.repDoneAt = -1e9; } else if (repTotal > 0.5) pen.repairing = true;
+      else if (pen.repairing) { pen.repairing = false; pen.repDoneAt = sessionTime; }
+      stall.repairDone = inStall && sessionTime - (pen.repDoneAt === undefined ? -1e9 : pen.repDoneAt) < 8;
       pen.last = penalty;
 
       const primaryOrder = ['checkered', 'red', 'white', 'yellowWaving', 'cautionWaving', 'caution', 'yellow', 'debris', 'blue', 'green'];
@@ -1060,6 +1101,8 @@
       const service = t.PitSvFlags === undefined ? null : {
         flags: num(t.PitSvFlags, 0), fuel: num(t.PitSvFuel, 0), compound: num(t.PitSvTireCompound, myTireIdx),
         tires: drvTires, frAvail: num(t.FastRepairAvailable, -1),
+        frLimit: parseInt(String((weekend.WeekendOptions || {}).FastRepairsLimit), 10) === 0 ? 0 : -1, // 0 = esta corrida não tem reparo rápido
+        inStall: !!t.PlayerCarInPitStall, repairLeft: Math.max(0, num(t.PitRepairLeft, 0)), optRepairLeft: Math.max(0, num(t.PitOptRepairLeft, 0)),
         tc: typeof t.dcTractionControl === 'number' ? t.dcTractionControl : null,
       };
       const pit = { limiter: panel.pitLimiter, onPitRoad, speedKmh: panel.speedKmh, limitKmh: pitLimitKmh, service };
@@ -1114,7 +1157,7 @@
         radar, spot,
         raceFinished: isRace && (!!(player && player.finished) || num(t.SessionState, 0) >= 6),
         inCar: !!t.IsOnTrack, // segurou ESC / está na garagem = false
-        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
+        flags: { list: flagList, primary, penalty, reason: this.pen.reason, stage: this.pen.stage, need: this.pen.need || null, served: sessionTime - this.pen.servedAt < 5, servedKind: this.pen.servedKind || 'black', stall },
         incidents: { count: incidents, limit: incidentLimit, driving, breakdown: this.incBreakdown() },
         timetrial: this.tt ? { active: true, mode: this.tt.mode,
           bestLap: this.laps.filter((l) => l.time > 0 && !l.invalid).reduce((m, l) => (m < 0 || l.time < m ? l.time : m), -1),

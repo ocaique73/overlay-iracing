@@ -50,7 +50,7 @@
         else if (d && d === p.dir) send({ type: 'povHold', dir: d, id: 'gp' + g.index });
         p.dir = d;
       }
-    }, 16);
+    }, 33); // 30x por segundo sobra pra botão, e pesa metade
   }
   window.PadReader = { start };
 })();

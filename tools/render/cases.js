@@ -43,8 +43,6 @@
   add('Relative', 'relative', 360, 200, race);
   add('Sessão', 'session', 260, 90, race);
   const lapEnd = drive({ laps: [101, 100.6, 100.9], stopAt: (l, c) => l === 2 && c > 2 });
-  add('Setores: volta completa (formato só setor)', 'sectors', 230, 70, lapEnd, { secStyle: 'single' });
-  add('Setores: volta completa (completo)', 'sectors', 230, 100, lapEnd);
   const qual = drive({ type: 'Qualify', laps: [99, 101, 100.6, 100.9], invalid: [0, 2], stopAt: (l, c) => l === 3 && c > 50 });
   add('Lap log (quali: 1 e 3 inválidas)', 'laplog', 340, 160, qual);
   add('Delta (quali)', 'delta', 300, 185, qual);
@@ -91,7 +89,7 @@
   const pmState = Object.assign({}, race, {
     fuel: { level: 18.4, max: 100, perLap: 2.46, lapsLeft: 7.5, lapsToGo: 12.6, toFinish: -12.6 },
     pit: Object.assign({}, race.pit, { service: { flags: 0x0f | 0x10, fuel: 18, compound: 0, tires: [{ idx: 0, name: 'Dry' }, { idx: 1, name: 'Wet' }], frAvail: 1, tc: 4 } }),
-    pitMenu: { open: true, sel: 2, rows: ['tires', 'fr', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 18, fuelNeed: 16, tires: 1, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
+    pitMenu: { open: true, sel: 2, rows: ['tires', 'fr', 'repair', 'ws', 'fuel', 'fuelNeed'], vals: { fuel: 18, fuelNeed: 16, tires: 1, fr: false, ws: true, tc: 4 }, pending: ['tires'], tcKeys: false },
   });
   const fl = (pen, stage, stall, extra) => Object.assign({}, race, { flags: Object.assign({ list: [], primary: null, penalty: pen, reason: null, stage, served: false, stall: Object.assign({ badPark: 0, repairLeft: 0, optRepairLeft: 0 }, stall || {}) }, extra || {}) });
   add('Punição: indo pro box', 'flags', 420, 110, fl('black', 'go'));
@@ -115,7 +113,19 @@
   add('Radar estilo barras (laranja): lado a lado', 'radar', 420, 120, Object.assign({}, race, { spot: { left: [0.3], right: [-0.5], unknown: [], carM: 4.7 } }), { look: 'bars', barW: 6, barColor: 'orange' });
   const sepState = (() => { const st = JSON.parse(JSON.stringify(relState)); const L = st.classes[0].drivers; L[0].finished = true; L[2].out = true; st.relative = st.relative.filter((r) => r.idx !== 91); st.relative.find((r) => r.idx === 90).lapState = 1; return st; })();
   add('Classificação: divisão marcada, bandeirada, abandonou (apagado), retardatário com posição vermelha', 'standings', 420, 160, sepState, { gapMode: 'me', onTrack: true, tireCmp: true, opacity: 70 });
-  add('Menu de box (setas)', 'pitmenu', 300, 250, pmState, { hotkey: 'Ctrl+Shift+P' });
+  add('Menu de box (setas)', 'pitmenu', 300, 316, pmState, { hotkey: 'Ctrl+Shift+P' });
+  const svc = (x) => Object.assign({}, pmState, { pit: Object.assign({}, pmState.pit, { service: Object.assign({}, pmState.pit.service, x) }) });
+  add('Menu de box: corrida sem reparo rápido, consertando', 'pitmenu', 300, 316, svc({ frAvail: 0, frLimit: 0, inStall: true, repairLeft: 0, optRepairLeft: 149 }), {});
+  add('Punição limite de incidentes: na pista', 'flags', 270, 150, fl('black', 'go', {}, { need: 'pass', reason: 'incidentLimit' }));
+  add('Punição só passar: no pit lane', 'flags', 270, 150, fl('black', 'pitRoad', {}, { need: 'pass', reason: 'incidentLimit' }));
+  add('Punição parar: no pit lane', 'flags', 270, 150, fl('black', 'pitRoad', {}, { need: 'stop', reason: 'cutting' }));
+  add('Punição tipo desconhecido: na pista', 'flags', 270, 150, fl('black', 'go', {}, { need: null, reason: 'pitSpeeding' }));
+  add('Punição tipo desconhecido: no pit lane', 'flags', 270, 150, fl('black', 'pitRoad', {}, { need: null, reason: 'pitSpeeding' }));
+  add('Punição parado na vaga', 'flags', 270, 150, fl('black', 'inStall', {}, { need: 'stop', reason: null }));
+  add('Punição passou reto e era parar', 'flags', 270, 150, fl('black', 'notServed', {}, { need: 'stop', reason: null }));
+  add('Conserto: obrigatório', 'flags', 420, 110, fl('repair', 'inStall', { inStall: true, repairLeft: 112, optRepairLeft: 149 }));
+  add('Conserto: falta o completo (sem bandeira)', 'flags', 420, 110, fl(null, null, { inStall: true, optRepairLeft: 149 }, { served: true, servedKind: 'repair' }));
+  add('Conserto: carro 100%', 'flags', 420, 110, fl(null, null, { inStall: true, repairDone: true }));
   add('Menu de box fechado (some)', 'pitmenu', 300, 80, Object.assign({}, pmState, { pitMenu: { open: false, rows: [] } }));
 
   const errors = [];

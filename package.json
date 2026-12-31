@@ -1,6 +1,6 @@
 {
   "name": "overlay-iracing",
-  "version": "0.8.52",
+  "version": "0.8.53",
   "description": "Overlays para iRacing em português, inglês e espanhol",
   "main": "src/main/main.js",
   "scripts": {

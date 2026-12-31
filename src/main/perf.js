@@ -47,11 +47,20 @@ function setupPerformance(app) {
   if (process.platform !== 'win32') return;
   boost(process.pid);
   if (load() && winmm) { try { winmm.timeBeginPeriod(1); } catch (e) { /* */ } }
-  try { require('electron').powerSaveBlocker.start('prevent-app-suspension'); } catch (e) { /* */ }
   // janelas dos overlays (cada uma é um processo): aplica nas novas a cada 5 s
   const all = () => { try { for (const m of app.getAppMetrics()) boost(m.pid); } catch (e) { /* */ } };
   setTimeout(all, 1500);
   setInterval(all, 5000);
 }
 
-module.exports = { setupPerformance };
+// só segura o Windows acordado com o iRacing aberto (guardado na bandeja, o PC pode dormir normalmente)
+let blockId = null;
+function setGameActive(on) {
+  try {
+    const { powerSaveBlocker } = require('electron');
+    if (on && blockId === null) blockId = powerSaveBlocker.start('prevent-app-suspension');
+    else if (!on && blockId !== null) { powerSaveBlocker.stop(blockId); blockId = null; }
+  } catch (e) { /* */ }
+}
+
+module.exports = { setupPerformance, setGameActive };

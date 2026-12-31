@@ -20,30 +20,25 @@ const OVERLAYS = {
     options: { deltaRef: 'refPB', outOfCar: false, style: 'circle', sessionOptimal: true, sessionBest: true, predicted: true, personalBest: true } },
   panel: { w: 460, h: 120, enabled: true, pos: { anchor: 'bottom-center', dy: -40 },
     options: { outOfCar: false, temps: true, bestLap: true, position: true, tires: true, tireNumbers: false, tireProfile: 'auto' } },
-  pitlimiter: { w: 230, h: 46, enabled: true, pos: { anchor: 'bottom-center', dy: -170 }, options: { outOfCar: false, speed: true } },
-  tires: { w: 130, h: 90, enabled: false, pos: { anchor: 'bottom-right', dy: -120 }, options: { outOfCar: false, tireNumbers: true, tireProfile: 'auto' } },
-  sectors: { w: 230, h: 100, enabled: true, pos: { cx: 0.5, cy: 0.1 }, options: { outOfCar: false, secStyle: 'full', diff: true } },
   fuel: { w: 300, h: 64, enabled: false, pos: { anchor: 'bottom-right', dy: -230 }, options: { outOfCar: false } },
   laplog: { w: 280, h: 174, enabled: false, pos: { anchor: 'center-right' }, options: { outOfCar: true, trackTemp: true, weather: true } },
   fps: { w: 90, h: 34, enabled: false, pos: { anchor: 'top-center' }, options: { outOfCar: true } },
   timetrial: { w: 280, h: 150, enabled: true, pos: { anchor: 'center-right', dy: 190 }, // à direita, logo abaixo do mapa do iRacing (que fica no meio)
     options: { outOfCar: true, ttLaps: 'auto', average: true } },
   // menu de box pelo teclado: abre com a tecla escolhida, setas mudam o pedido de pit
-  pitmenu: { w: 300, h: 262, enabled: true, pos: { cx: 0.5, cy: 0.66 },
+  pitmenu: { w: 300, h: 316, enabled: true, pos: { cx: 0.5, cy: 0.66 },
     options: { outOfCar: false, autoWet: true, padBtn: 'auto', hotkey: 'Ctrl+Shift+P', keys: 'arrows', tcDown: 'off', tcUp: 'off' } },
 };
 
 const PROFILE_KEYS = ['practice', 'qualify', 'race'];
 
 // completa um conjunto de overlays com os padrões e descarta opções que não existem mais
-function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
+function normalizeSet(saved, migrate, migInc, migInc3) {
   const out = {};
   for (const [id, def] of Object.entries(OVERLAYS)) {
     const cur = saved[id] || {};
-    // setores mudou de 4 quadros pra 1: ajusta quem ainda está no tamanho antigo, mantendo o centro
     // bandeiras ficaram mais altas: quem ainda está com a altura antiga ganha espaço pra 2 bandeiras
     if (migrate && id === 'flags' && cur.h && cur.h < 196) cur.h = 196;
-    // setores ganhou o formato completo (tempos + barra): abre espaço pra ele, mantendo o centro
     if (migInc && id === 'incidents' && cur.options) cur.options.outOfCar = true;
     // incidentes ganharam o resumo embaixo: abre espaço (o número continua no mesmo lugar, em cima à esquerda)
     if (id === 'flags' && cur.h && cur.h < 280) cur.h = 280; // texto da punição agora aparece inteiro
@@ -55,15 +50,12 @@ function normalizeSet(saved, migrate, migSec, migInc, migInc3) {
       if (cur.options.look === undefined) cur.options.look = /^bar/.test(String(cur.options.style)) ? 'bars' : 'radar';
       delete cur.options.style;
     }
+    if (id === 'radar' && cur.options && cur.options.lead > 150) cur.options.lead = 150; // acima disso erra quando o outro freia no meio da ultrapassagem
+    if (id === 'pitmenu' && cur.h === 262) cur.h = 316; // linha nova: reparo completo
     if (id === 'laplog' && cur.optV !== 2) { if (cur.h) cur.h += 24; cur.optV = 2; } // clima no topo: +1 faixa pra não perder linha de volta
     if (id === 'standings' && cur.optV !== 2) { if (cur.options) cur.options.tireCmp = true; cur.optV = 2; } // pneus aparecem por padrão agora
     if (id === 'timetrial' && cur.posV !== 3) { delete cur.x; delete cur.y; cur.posV = 3; } // nova posição padrão (meio à direita)
     if (migInc3 && id === 'incidents' && (!cur.w || cur.w <= 120) && (!cur.h || cur.h <= 80)) { cur.w = 210; cur.h = 160; }
-    if (migSec && id === 'sectors' && cur.w && cur.w <= 150 && cur.h && cur.h <= 58) {
-      if (typeof cur.x === 'number') cur.x -= (230 - cur.w) / 2 * (cur.scale || 1);
-      cur.w = 230; cur.h = 100;
-    }
-    if (id === 'sectors' && cur.w === 330) { if (typeof cur.x === 'number') cur.x += (330 - 150) / 2 * (cur.scale || 1); cur.w = 150; }
     const options = {};
     for (const k of Object.keys(def.options)) options[k] = (cur.options && cur.options[k] !== undefined) ? cur.options[k] : def.options[k];
     if (id === 'pitmenu' && options.padBtn === 'learning') options.padBtn = 'auto'; // fechou o app no meio do "aprender"
@@ -119,14 +111,12 @@ class Config {
       saved.overlays.incidents = inc;
     }
     const mig = !saved.flagsV2;
-    const migSec = !saved.sectorsV3;
     const migInc = !saved.incidentsV2;
     const migInc3 = !saved.incidentsV3;
-    this.data.overlays = normalizeSet(saved.overlays || {}, mig, migSec, migInc, migInc3);
+    this.data.overlays = normalizeSet(saved.overlays || {}, mig, migInc, migInc3);
     const profiles = {};
-    for (const k of PROFILE_KEYS) profiles[k] = saved.profiles && saved.profiles[k] ? normalizeSet(saved.profiles[k], mig, migSec, migInc, migInc3) : null;
+    for (const k of PROFILE_KEYS) profiles[k] = saved.profiles && saved.profiles[k] ? normalizeSet(saved.profiles[k], mig, migInc, migInc3) : null;
     this.data.flagsV2 = true;
-    this.data.sectorsV3 = true;
     this.data.incidentsV2 = true;
     this.data.incidentsV3 = true;
     this.data.profiles = profiles;

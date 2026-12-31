@@ -353,7 +353,7 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   pm.update(mk({}), now);
   check('menu: começa fechado', !pm.view().open);
   pm.toggle(now);
-  check('menu: linhas do carro (pneu primeiro, combustível por último)', pm.view().rows.join(',') === 'tires,fr,ws,fuel,fuelNeed', pm.view().rows.join(','));
+  check('menu: linhas do carro (pneu primeiro, combustível por último)', pm.view().rows.join(',') === 'tires,fr,repair,ws,fuel,fuelNeed', pm.view().rows.join(','));
   const go = (id) => { pm.sel = pm.rows().indexOf(id); };
   go('fuel'); pm.change(1, now += 300); check('menu: + combustível manda 1 L', JSON.stringify(sent.pop()) === JSON.stringify([CMD.fuel, 1]));
   pm.update(mk({ flags: 0x0f | 0x10, fuel: 1 }), now += 50); // iRacing confirmou
@@ -506,6 +506,38 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   };
   const slow = leadOf(3); const fast = leadOf(30);
   check('barras: antecipação cresce com a velocidade da passagem', Math.abs(slow - 0.24) < 0.05 && Math.abs(fast - 2.4) < 0.2, `${slow} ${fast}`);
+}
+
+// passagem que inverte: ele vinha me passando (+6 m/s), freou e ficou pra trás. A antecipação não pode seguir empurrando pra frente.
+{
+  const b = new StateBuilder(); let errMax = 0; let st; const f = (t) => (t < 1 ? -4 + 6 * t : 2 + 6 * (t - 1) - 5 * (t - 1) * (t - 1)); // 10 m/s² de freada
+  for (let k = 0; k <= 130; k++) {
+    const t = k / 60; const m = f(t);
+    for (let rep = 0; rep < 2; rep++) st = b.build(tel({ SessionTime: 100 + t, CarLeftRight: 2, CarIdxLapDistPct: [0.2, 0.3, 0.5, 0.5 + m / L, 0.7, 0.8], CarIdxLap: Array(N).fill(3), CarIdxLapCompleted: Array(N).fill(2) }), session('Race'), { nowMs: k * 16 + rep });
+    if (t > 0.3 && st.spot.left.length) errMax = Math.max(errMax, Math.abs(st.spot.left[0] - f(t + 0.08)));
+  }
+  check('barras: carro que freia no meio da ultrapassagem não fica "pra frente" (nem treme com dado repetido)', errMax < 0.12, String(errMax));
+}
+
+// conserto no box: mostra o que falta do reparo completo mesmo sem bandeira, e avisa quando ficou 100%
+{
+  const b = new StateBuilder(); const seq = [];
+  const step = (k, stallOn, must, opt) => { const st = b.build(tel({ SessionTime: 4000 + k, SessionFlags: 0x4, OnPitRoad: true, PlayerCarInPitStall: stallOn, PitRepairLeft: must, PitOptRepairLeft: opt }), session('Race'), { nowMs: k * 1000 }); const q = st.flags.stall; seq.push(!q.inStall ? 'fora' : q.repairLeft ? 'obrig' : q.optRepairLeft ? 'opc' : q.repairDone ? '100%' : 'parado'); };
+  step(0, false, 30, 60); step(1, true, 30, 60); step(2, true, 0, 60); step(3, true, 0, 0); step(20, true, 0, 0); step(21, false, 0, 0);
+  check('conserto: obrigatório → completo → 100%', seq.join(' ') === 'fora obrig opc 100% parado fora', seq.join(' '));
+}
+
+// punição: PASSAR ou PARAR, deduzido pela causa; sem certeza não chuta
+{
+  const go = (steps) => { const b = new StateBuilder(); const ses = session('Race'); ses.WeekendInfo.WeekendOptions = Object.assign({}, ses.WeekendInfo.WeekendOptions, { IncidentLimit: 25, IncidentWarningInitialLimit: 17, IncidentWarningSubsequentLimit: 17 });
+    return steps.map(([k, flag, pit, stall, inc, speed], i) => { const st = b.build(tel({ SessionTime: 5000 + k, SessionFlags: flag, OnPitRoad: pit, PlayerCarInPitStall: stall, PlayerCarMyIncidentCount: inc, Speed: speed === undefined ? 30 : speed }), ses, { nowMs: i * 1000 }); return st.flags.penalty === 'black' ? `${st.flags.stage}/${st.flags.need}` : '-'; }).join(' '); };
+  const B = 0x10000; const F = 0x80000;
+  let r = go([[0, 4, false, false, 16], [1, B, false, false, 16], [1.2, B, false, false, 18], [60, B, true, false, 18], [90, 4, false, false, 18]]);
+  check('punição por incidentes (16→18, limite 17): só passar', r === 'go/null go/pass pitRoad/pass -'.replace(/^/, '- '), r);
+  r = go([[0, F, false, false, 3], [0.5, B | F, false, false, 3], [60, B, true, false, 3], [70, B, true, true, 3, 0]]);
+  check('punição por cortar a pista (preta enrolada antes): parar', r === '- go/stop pitRoad/stop inStall/stop', r);
+  r = go([[0, 4, true, false, 3], [1, B, true, false, 3], [5, B, false, false, 3], [9, B, false, false, 3], [60, B, true, false, 3], [90, B, false, false, 3], [95, B, false, false, 3]]);
+  check('punição sem tipo certo: não chuta; passou reto e continuou → era parar', /pitRoad\/null/.test(r) && /notServed\/stop$/.test(r), r);
 }
 
 // volante: botão aperta só uma vez, direcional manda o lado certo

@@ -1,10 +1,10 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, screen, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Config, OVERLAYS, PROFILE_KEYS } = require('./config');
 const { setupUpdater } = require('./updater');
-const { setupPerformance } = require('./perf');
+const { setupPerformance, setGameActive } = require('./perf');
 
 // O Windows "pausa" janelas que acha que estão cobertas (o jogo em tela cheia por baixo),
 // e isso atrasava o radar. Desliga essas otimizações pras janelas do overlay.
@@ -124,6 +124,7 @@ function createOverlay(id) {
   win.webContents.on('did-finish-load', () => {
     win.webContents.setZoomFactor(o.scale);
     sendConfig(id);
+    delete lastVis[id]; // manda o estado de novo pra janela que acabou de abrir
     win.showInactive();
   });
   windows[id] = win;
@@ -131,6 +132,7 @@ function createOverlay(id) {
 }
 
 function destroyOverlay(id) {
+  delete lastVis[id];
   const win = windows[id];
   if (win && !win.isDestroyed()) win.close();
   delete windows[id];
@@ -169,7 +171,7 @@ function desiredProfile() {
 function syncWindows() {
   const set = config.set(config.active);
   for (const id of Object.keys(OVERLAYS)) {
-    if (set[id].enabled) {
+    if (set[id].enabled && wantWindows()) {
       if (!windows[id] || windows[id].isDestroyed()) createOverlay(id);
       else { applyBounds(id); sendConfig(id); }
     } else destroyOverlay(id);
@@ -198,6 +200,37 @@ function setLocked(locked) {
   broadcastConfig();
 }
 
+// ---------------- bandeja do Windows ----------------
+
+let tray = null; let quitting = false; let upd = null;
+const TRAY_TEXT = {
+  pt: { open: 'Abrir painel', quit: 'Fechar o Overlay', hint: 'O overlay continua ligado aqui na bandeja. Clique no ícone pra abrir o painel; botão direito pra fechar de vez.' },
+  en: { open: 'Open panel', quit: 'Quit Overlay', hint: 'The overlay keeps running here in the tray. Click the icon to open the panel; right-click to quit.' },
+  es: { open: 'Abrir panel', quit: 'Cerrar Overlay', hint: 'El overlay sigue activo aquí en la bandeja. Haz clic en el icono para abrir el panel; clic derecho para cerrarlo.' },
+};
+function trayText() { return TRAY_TEXT[config.data.language] || TRAY_TEXT.pt; }
+function showPanel() {
+  if (!panelWin || panelWin.isDestroyed()) { createPanel(); return; }
+  if (panelWin.isMinimized()) panelWin.restore();
+  panelWin.show(); panelWin.focus();
+}
+function trayMenu() {
+  if (!tray) return;
+  const t = trayText();
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: t.open, click: showPanel }, { type: 'separator' }, { label: t.quit, click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+function createTray() {
+  try {
+    const img = nativeImage.createFromPath(path.join(__dirname, '..', 'renderer', 'icon.png')).resize({ width: 16, height: 16 });
+    tray = new Tray(img);
+    tray.setToolTip('Overlay iRacing');
+    tray.on('click', showPanel);
+    trayMenu();
+  } catch (e) { tray = null; }
+}
+
 function createPanel() {
   panelWin = new BrowserWindow({
     width: 1180, height: 820, minWidth: 940, minHeight: 600, title: 'Overlay iRacing',
@@ -206,7 +239,19 @@ function createPanel() {
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   panelWin.loadFile(path.join(__dirname, '..', 'renderer', 'panel.html'));
-  panelWin.on('closed', () => { panelWin = null; app.quit(); });
+  // X = só fecha o painel; o app continua na bandeja (setinha ao lado do relógio) e é por lá que se fecha de vez
+  panelWin.on('closed', () => {
+    panelWin = null;
+    if (quitting) return;
+    // nada fica largado na tela: trava as posições e desliga a demonstração
+    if (config.data.demo) config.data.demo = false;
+    if (!config.data.locked) setLocked(true); else config.save();
+    if (tray && !config.data.trayHint) {
+      config.data.trayHint = true; config.save();
+      try { tray.displayBalloon({ title: 'Overlay iRacing', content: trayText().hint, iconType: 'info' }); } catch (e) { /* só Windows */ }
+    }
+  });
+  if (upd) { panelWin.on('focus', () => upd.checkSoon()); panelWin.on('show', () => upd.checkSoon()); }
 }
 
 function panelPayload() {
@@ -224,7 +269,11 @@ function panelPayload() {
 let lastTick = Date.now();
 let wasConnected = false;
 let tickN = 0;
-const FAST = new Set(['delta', 'panel', 'pitlimiter', 'sectors', 'tires', 'pitmenu']);
+const FAST = new Set(['delta', 'panel', 'pitmenu']);
+// só estes usam a lista de carros (80% do tamanho do estado); os outros recebem sem ela
+const NEEDS_CARS = new Set(['standings', 'relative', 'laplog']);
+const lastVis = {}; // janela → último 'está visível?' mandado
+let radarIdle = 0;
 
 // ---------- menu de box ----------
 // Comandos só vão pro iRacing de verdade (nunca no modo demonstração).
@@ -373,8 +422,21 @@ function sendPreview(state, now) {
   panelWin.webContents.send('panel:preview', st);
 }
 
+// Sem o iRacing aberto (e sem estar posicionando/demonstração) não precisa de janela nem de 60 Hz:
+// fecha as janelas dos overlays e só confere o jogo 2x por segundo. Quando ele abre, volta tudo sozinho.
+let resting = false; let restSince = 0; let gameSeen = false;
+function wantWindows() { return !resting; }
+function updateResting(now) {
+  const idle = !gameSeen && config.data.locked && !config.data.demo;
+  if (!idle) { restSince = 0; if (resting) { resting = false; syncWindows(); } return; }
+  if (!restSince) restSince = now;
+  if (!resting && now - restSince > 15000) { resting = true; syncWindows(); }
+}
+let lastRestPoll = 0;
 function tick() {
   const now = Date.now();
+  if (resting && config.data.locked && !config.data.demo && !padLearnUntil && now - lastRestPoll < 500) return;
+  lastRestPoll = now;
   const dt = Math.min(0.2, (now - lastTick) / 1000);
   lastTick = now;
   let state = null;
@@ -429,6 +491,8 @@ function tick() {
   }
   state.editMode = !config.data.locked;
   realConnected = status === 'connected';
+  if (gameSeen !== realConnected) { gameSeen = realConnected; setGameActive(gameSeen); }
+  updateResting(now);
   // fora do jogo (outro programa na frente) o menu fecha e as teclas voltam pro Windows
   const pmOk = state.connected !== false && !state.sample && !state.hidden && !state.outOfCar;
   pitMenu.update(pmOk ? state : null, now);
@@ -436,7 +500,7 @@ function tick() {
   pmActive = pmOk && (status === 'connected' || status === 'demo');
   pitMenuKeys(pmActive);
   if (padLearnUntil && now > padLearnUntil) { padLearnUntil = 0; setPadBtnAll(padLearnPrev || 'auto'); }
-  if (pmActive || padLearnUntil || (panelWin && !panelWin.isDestroyed() && panelWin.isVisible())) { try { wheel.poll(now); } catch (e) { padDiag.events.push('erro lendo volante: ' + e.message); } }
+  if (pmActive || padLearnUntil || (panelWin && !panelWin.isDestroyed() && panelWin.isVisible())) { if (tickN % 2 === 0) try { wheel.poll(now); } catch (e) { padDiag.events.push('erro lendo volante: ' + e.message); } }
   state.pitMenu = pitMenu.view();
   lastState = state;
   sendPreview(state, now);
@@ -445,11 +509,27 @@ function tick() {
   // Agora: radar em todo ciclo, só com o que ele usa; delta/painel/limitador/setores a ~30 Hz; o resto a ~10 Hz.
   tickN += 1;
   const base = { connected: state.connected, sample: state.sample, hidden: state.hidden, outOfCar: state.outOfCar, editMode: state.editMode, nowMs: state.nowMs };
+  let light = null;
   for (const [id, win] of Object.entries(windows)) {
     if (win.isDestroyed()) continue;
-    if (id === 'radar') win.webContents.send('state', { ...base, radar: state.radar, spot: state.spot });
-    else if (FAST.has(id)) { if (tickN % 2 === 0) win.webContents.send('state', state); }
-    else if (tickN % 6 === 0) win.webContents.send('state', state);
+    // escondido (fora do jogo, na garagem…): avisa uma vez e não manda mais nada até voltar
+    const o = config.overlay(id);
+    const vis = !!((state.connected || state.sample) && !state.hidden && (!state.outOfCar || (o && o.options && o.options.outOfCar === true)));
+    const sig = `${vis}|${state.editMode}`;
+    if (lastVis[id] !== sig) { lastVis[id] = sig; win.webContents.send('state', vis ? { ...state } : base); continue; }
+    if (!vis) continue;
+    if (id === 'radar') {
+      // ninguém perto: não precisa redesenhar 60x por segundo
+      const sp = state.spot || {};
+      const busy = (state.radar && state.radar.near) || (sp.left && sp.left.length) || (sp.right && sp.right.length);
+      radarIdle = busy ? 0 : radarIdle + 1;
+      if (radarIdle <= 2 || radarIdle % 30 === 0) win.webContents.send('state', { ...base, radar: state.radar, spot: state.spot });
+      continue;
+    }
+    if (tickN % (FAST.has(id) ? 2 : 6) !== 0) continue;
+    if (NEEDS_CARS.has(id)) { win.webContents.send('state', state); continue; }
+    if (!light) { light = { ...state }; delete light.classes; delete light.relative; }
+    win.webContents.send('state', light);
   }
   if (status !== lastStatus) {
     lastStatus = status;
@@ -571,7 +651,7 @@ function registerIpc() {
   });
 
   ipcMain.on('panel:set-locked', (e, locked) => setLocked(!!locked));
-  ipcMain.on('panel:set-language', (e, lang) => { config.data.language = lang; config.save(); broadcastConfig(); });
+  ipcMain.on('panel:set-language', (e, lang) => { config.data.language = lang; trayMenu(); config.save(); broadcastConfig(); });
   ipcMain.on('panel:set-demo', (e, on) => { config.data.demo = !!on; config.save(); broadcastConfig(); });
   ipcMain.on('panel:set-only-in-car', (e, v) => { config.data.onlyInCar = !!v; config.save(); broadcastConfig(); });
   ipcMain.on('panel:set-debug-log', (e, v) => { config.data.debugLog = !!v; config.save(); if (!v && recorder) recorder.stop(); broadcastConfig(); });
@@ -588,14 +668,18 @@ function registerIpc() {
 // ---------------- início ----------------
 
 app.on('will-quit', () => { if (recorder) recorder.stop(); if (penRecorder) penRecorder.stop(); });
-app.whenReady().then(() => {
+// abrir o atalho de novo com o app na bandeja só mostra o painel (não abre dois)
+const onlyOne = app.requestSingleInstanceLock();
+if (!onlyOne) app.quit();
+else app.whenReady().then(() => {
   setupPerformance(app);
   config = new Config(app.getPath('userData'));
   builder = new StateBuilder({ store: pbStore() });
   demoBuilder = new StateBuilder({ store: null });
   registerIpc();
   createPanel();
-  const upd = setupUpdater((u) => { if (panelWin && !panelWin.isDestroyed()) panelWin.webContents.send('update:state', u); });
+  createTray();
+  upd = setupUpdater((u) => { if (panelWin && !panelWin.isDestroyed()) panelWin.webContents.send('update:state', u); });
   if (panelWin) { panelWin.on('focus', () => upd.checkSoon()); panelWin.on('show', () => upd.checkSoon()); }
   config.active = desiredProfile();
   syncWindows();
@@ -617,4 +701,6 @@ app.whenReady().then(() => {
 });
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (config) config.saveNow(); reader.disconnect(); });
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => { if (!tray || quitting) app.quit(); }); // com a bandeja, o app segue vivo sem janelas
+app.on('before-quit', () => { quitting = true; });
+app.on('second-instance', () => { if (config) showPanel(); });

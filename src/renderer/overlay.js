@@ -69,9 +69,15 @@
     dirty = true;
   }
 
-  function loop() {
-    requestAnimationFrame(loop);
-    draw();
+  // Leveza: só mexe na tela quando o desenho mudou de verdade. Trocar o HTML por outro igual obrigava
+  // o Windows a repintar a janela por cima do jogo à toa.
+  {
+    const native = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    let last = null;
+    Object.defineProperty(root, 'innerHTML', {
+      get() { return native.get.call(root); },
+      set(v) { if (v === last) return; last = v; native.set.call(root, v); },
+    });
   }
 
   // desenha na hora que o dado chega (não espera o próximo quadro da tela)
@@ -89,17 +95,14 @@
     root.classList.toggle('hidden', !visible && !ctx.edit);
     if (!visible) { root.innerHTML = ctx.edit ? `<div class="waiting">${t.waiting}</div>` : ''; return; }
     try { mod.render(root, state, ctx); } catch (err) { console.error(err); }
-    // alguns overlays têm animação (piscar) e precisam redesenhar mesmo sem dados novos
-    if (mod.animated) dirty = true;
   }
 
   buildFrame();
   if (api) {
     api.logosDir().then((d) => Common.setLogosBase(d)).catch(() => {});
     api.getConfig(id).then(applyConfig);
-    api.onConfig(applyConfig);
+    api.onConfig((c) => { applyConfig(c); draw(); });
     api.onState((s) => { state = s; dirty = true; draw(); });
   }
-  window.__overlayTest = { applyConfig, setState: (s) => { state = s; dirty = true; } };
-  requestAnimationFrame(loop);
+  window.__overlayTest = { applyConfig, setState: (s) => { state = s; dirty = true; draw(); } };
 }());

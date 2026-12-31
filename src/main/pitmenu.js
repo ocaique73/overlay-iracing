@@ -55,6 +55,7 @@ class PitMenu {
     const entered = onPit && !this.prevPitRoad;
     this.prevPitRoad = onPit;
     if (!entered || !this.st || this.opts.autoWet === false) return false;
+    if (state.flags && state.flags.penalty === 'black') return false; // cumprindo punição: pedir serviço aumenta o tempo parado
     const w = state.weather || {}; const sv = this.st.pit.service;
     const wet = (sv.tires || []).find((x) => /wet|rain/i.test(x.name));
     if (!wet || w.tireTip !== 'wantWet') return false;
@@ -88,7 +89,7 @@ class PitMenu {
     // ordem: o que mais se mexe primeiro (pneu), combustível por último (normalmente já vem acertado da largada)
     // TC fica fora: o jeito certo é ligar a rodinha do volante direto no iRacing (TractionControlInc/Dec)
     const r = ['tires'];
-    if (sv.frAvail !== 0) r.push('fr'); // 0 = acabaram (ou a sessão não permite)
+    r.push('fr', 'repair'); // sempre aparecem: sem reparo rápido a linha explica o porquê (antes ela sumia)
     r.push('ws');
     if (f.max > 0) { r.push('fuel'); r.push('fuelNeed'); }
     return r;
@@ -166,7 +167,9 @@ class PitMenu {
         set('tires', v);
         break;
       }
+      case 'repair': break; // só informação: o iRacing não tem comando, conserta sozinho enquanto você fica parado
       case 'fr': {
+        if (sv.frAvail === 0) return; // não tem / acabou
         const v = !this.value('fr');
         this.send(v ? CMD.fr : CMD.clearFR, 0);
         set('fr', v);
