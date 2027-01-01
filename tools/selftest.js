@@ -577,6 +577,18 @@ function deltaRun({ type, laps, invalid = [], startLap = 0, offBest = -1, irBest
   check('largou do box: fica em último, sem volta de graça', order(st) === '0,1,2,3,4,5', order(st));
 }
 
+// rebocado pro box no meio da volta: a diferença é de onde ele está agora, não de antes do reboque
+{
+  const b = new StateBuilder(); let st;
+  for (let k = 0; k < 4 * 118; k++) {
+    const time = k / 4; const tow = time > 105; // bate em 2,3x e volta pro box no começo da mesma volta
+    const prog = [0.5, 0.48, 0.46, 0.44, 0.42, 0.40].map((p) => 1 + p + time / 100); if (tow) prog[5] = 2.004; else if (time > 95) prog[5] = 1.4 + 0.95;
+    st = b.build(tel({ SessionTime: 6000 + time, CarIdxLapDistPct: prog.map((p) => p % 1), CarIdxLap: prog.map(Math.floor), CarIdxLapCompleted: prog.map((p) => Math.floor(p) - 1), CarIdxTrackSurface: [3, 3, 3, 3, 3, tow ? 1 : 3], CarIdxOnPitRoad: [false, false, false, false, false, tow] }), session('Race'), { nowMs: k * 250 });
+  }
+  const L2 = st.classes[0].drivers; const q = L2.find((d) => d.idx === 5); const fifth = L2.find((d) => d.idx === 4);
+  check('rebocado: diferença de onde ele está agora', q.gapLaps >= 1 || q.gap > fifth.gap + 30, `${q.gap} ${q.gapLaps} / ${fifth.gap}`);
+}
+
 // menu fechado: as linhas continuam vindo, pro overlay deixar pronto e abrir na hora
 {
   const { PitMenu } = require('../src/main/pitmenu');

@@ -559,6 +559,7 @@
               const tl = lc.cpt.get(dc.cpIdx); const td = dc.cpt.get(dc.cpIdx);
               if (tl !== undefined && td !== undefined && td >= tl) d.gap = td - tl;
             }
+            if (d.gap === null && dc && dc.cpJump) d.gap = Math.max(0, leader.progress - d.progress) * (d.classEstLap > 0 ? d.classEstLap : 100); // rebocado: pela distância
           } else if (!isRace && d.best > 0 && leader.best > 0) d.gap = d.best - leader.best;
         }
         // diferença pra MIM (coluna "Diferença pra mim"): medida direto entre você e cada carro.
@@ -1354,7 +1355,9 @@
         const prog = lapsDone + pct + c.adj;
         // tempo em que o carro passou por cada um dos 100 pontos da volta (pra calcular gap em segundos)
         const idx = Math.floor(prog * GAP_CP);
-        if (c.cpIdx === undefined || idx < c.cpIdx - GAP_CP / 2 || idx > c.cpIdx + GAP_CP) {
+        if (c.cpIdx === undefined || idx < c.cpIdx - Math.max(3, GAP_CP * 0.05) || idx > c.cpIdx + GAP_CP) {
+          // andou pra trás mais que 5% da volta = reboque: os tempos antigos não valem mais (mostrava +27 s pra quem estava lá atrás)
+          c.cpJump = c.cpIdx !== undefined && idx < c.cpIdx;
           c.cpIdx = idx; c.cpt = new Map();
         } else if (idx > c.cpIdx && c.cpProg !== undefined) {
           for (let k = c.cpIdx + 1; k <= idx; k++) {
